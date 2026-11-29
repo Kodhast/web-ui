@@ -1143,6 +1143,9 @@ test('raderbar rad i en utfälld rad: stängd på den tonade ytan, öppen på ko
   assert.equal(open, await themeColor('--kh-card'));
   assert.notEqual(closed, open);
   assert.equal(await style(rows, 'margin-inline-start'), `${tokens.spacing.s}px`);
+  // En vanlig rad (Husjakts annonslänk) i samma läge är också platt.
+  await mount('<div class="kh-foldout" style="--kh-foldout-surface: rgb(1, 2, 3)"><button class="kh-row kh-foldout__header" aria-expanded="true">x</button><div class="kh-foldout__content"><kh-swipe class="kh-swipe--in-foldout" label="Radera"><a class="kh-row" id="lank" href="#">Länk</a></kh-swipe></div></div>');
+  assert.equal(await style('#lank', 'background-color'), 'rgb(1, 2, 3)');
 });
 
 test('Radera i felfärgen lyfts inte av djupet, som AppButton', async () => {

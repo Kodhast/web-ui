@@ -298,12 +298,12 @@ kh-swipe > :not(.kh-swipe__background) {
 kh-swipe[data-state='returning'] > :not(.kh-swipe__background) { transition: transform 200ms ease; }
 /*
  * En raderbar rad i en utfälld kh-foldout (Foldout(inTintedFoldout), Husjakt #543 variant A):
- * <kh-swipe class="kh-swipe--in-foldout"> <div class="kh-foldout">…</div> </kh-swipe> i den yttre radens __content.
- * Stängd ligger raden på den tonade ytan, platt som en vanlig rad (fortfarande ogenomskinlig, så att svepets bakgrund
+ * <kh-swipe class="kh-swipe--in-foldout"> <div class="kh-foldout">…</div> </kh-swipe> i den yttre radens __content
+ * (eller runt en vanlig kh-row, som då alltid är platt). Stängd ligger raden på den tonade ytan, platt som en vanlig rad (fortfarande ogenomskinlig, så att svepets bakgrund
  * bara syns där den dragits undan); öppen får den kortets yta, så att det syns vilken som är öppen. Indragen som i android-ui.
  */
 kh-swipe.kh-swipe--in-foldout { margin-inline: var(--kh-space-s); }
-kh-swipe.kh-swipe--in-foldout > .kh-foldout { background-color: var(--kh-foldout-surface); }
+kh-swipe.kh-swipe--in-foldout > :not(.kh-swipe__background) { background-color: var(--kh-foldout-surface); }
 kh-swipe.kh-swipe--in-foldout > .kh-foldout:has(> .kh-foldout__header[aria-expanded='true']) { background-color: var(--kh-card); }
 
 /* ---------- Kryss (MorphingCheck) och kryssrad (CheckRow) ---------- */
