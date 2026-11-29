@@ -296,6 +296,15 @@ kh-swipe > :not(.kh-swipe__background) {
   transform: translateX(var(--kh-swipe-offset, 0px));
 }
 kh-swipe[data-state='returning'] > :not(.kh-swipe__background) { transition: transform 200ms ease; }
+/*
+ * En raderbar rad i en utfälld kh-foldout (Foldout(inTintedFoldout), Husjakt #543 variant A):
+ * <kh-swipe class="kh-swipe--in-foldout"> <div class="kh-foldout">…</div> </kh-swipe> i den yttre radens __content
+ * (eller runt en vanlig kh-row, som då alltid är platt). Stängd ligger raden på den tonade ytan, platt som en vanlig rad (fortfarande ogenomskinlig, så att svepets bakgrund
+ * bara syns där den dragits undan); öppen får den kortets yta, så att det syns vilken som är öppen. Indragen som i android-ui.
+ */
+kh-swipe.kh-swipe--in-foldout { margin-inline: var(--kh-space-s); }
+kh-swipe.kh-swipe--in-foldout > :not(.kh-swipe__background) { background-color: var(--kh-foldout-surface); }
+kh-swipe.kh-swipe--in-foldout > .kh-foldout:has(> .kh-foldout__header[aria-expanded='true']) { background-color: var(--kh-card); }
 
 /* ---------- Kryss (MorphingCheck) och kryssrad (CheckRow) ---------- */
 
@@ -1750,8 +1759,8 @@ kh-refresh[data-state='pulling'] > .kh-refresh__indicator { transition: none; }
   --kh-segment-glide: 500ms linear(0, 0.091, 0.28, 0.483, 0.66, 0.796, 0.891, 0.953, 0.988, 1.007, 1.014, 1.015, 1.013, 1.01, 1.007, 1.005, 1.003, 1.001, 1.001, 1, 1);
 }
 
-/* Knappar: de fyllda och tonade lyfts; konturerade och textknappar bara krymper. */
-.kh-depth :is(.kh-btn:not(.kh-btn--outlined, .kh-btn--text)):not(:disabled, [aria-busy='true']) {
+/* Knappar: de fyllda och tonade lyfts; konturerade och textknappar (också Radera i felfärgen) bara krymper, som AppButton. */
+.kh-depth :is(.kh-btn:not(.kh-btn--outlined, .kh-btn--text, .kh-btn--destructive-text)):not(:disabled, [aria-busy='true']) {
   background-image: var(--kh-lift-sheen);
   box-shadow: var(--kh-lift-highlight), var(--kh-lift-near), var(--kh-lift-far);
 }
@@ -1765,7 +1774,7 @@ kh-refresh[data-state='pulling'] > .kh-refresh__indicator { transition: none; }
 .kh-depth :is(.kh-btn, .kh-chip, .kh-segmented > *, .kh-period__label):not(:disabled, [aria-busy='true']):active {
   transform: scale(var(--kh-depth-pressed-scale));
 }
-.kh-depth .kh-btn:not(.kh-btn--outlined, .kh-btn--text):not(:disabled):active {
+.kh-depth .kh-btn:not(.kh-btn--outlined, .kh-btn--text, .kh-btn--destructive-text):not(:disabled):active {
   background-image: none;
   box-shadow: none;
 }

@@ -60,6 +60,17 @@ const themeColor = (name) =>
   }, name);
 // Övergångarna (150 ms) får gå klart innan läget läses.
 const settle = () => page.waitForTimeout(200);
+/**
+ * Tills hjulen stått stilla i 300 ms. En snärt glider med smooth-rullning, och dess scrollend kan komma innan glidningen
+ * är slut (då är --dragging redan borta); en fast paus räckte inte och gjorde provet instabilt.
+ */
+const wheelsStill = () =>
+  page.waitForFunction(() => {
+    const tops = [...document.querySelectorAll('#t .kh-time-picker__wheel')].map((w) => w.scrollTop).join();
+    const now = performance.now();
+    if (window.__wheelTops !== tops) { window.__wheelTops = tops; window.__wheelSince = now; }
+    return now - window.__wheelSince >= 300;
+  }, null, { polling: 50 });
 const box = (selector) => page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().toJSON(), selector);
 /** Var segmentvalets pill (spårets ::before) ritas just nu: spårets ruta plus pillens läge, bredd och förskjutning. */
 const pillBox = (selector) =>
@@ -977,7 +988,7 @@ test('tidsväljare: musen drar hjulet, en snärt glider längre, ett klick välj
   await settle();
   assert.equal(await style('#t .kh-time-picker__wheel:last-of-type', 'scroll-snap-type'), 'y mandatory');
 
-  // Samma sträcka nedåt med snärt (fort och släppt i rörelse) går längre än tre tal, men högst 30. Händelserna skickas
+  // Samma sträcka nedåt med snärt (fort och släppt i rörelse) går längre än tre tal, men högst 30 till. Händelserna skickas
   // i sidan, så att farten inte beror på hur fort provet hinner flytta musen.
   await page.evaluate(({ x, y }) => {
     const wheel = document.querySelector('#t .kh-time-picker__wheel:last-of-type');
@@ -989,16 +1000,17 @@ test('tidsväljare: musen drar hjulet, en snärt glider längre, ett klick välj
     delete wheel.setPointerCapture;
   }, { x, y });
   await page.waitForFunction(() => !document.querySelector('#t .kh-time-picker__wheel--dragging'));
-  await settle();
-  const flung = Number((await value()).slice(3));
-  assert.ok(flung < 30 && flung >= 3, `snärten gick längre än tre tal och högst 30: ${await value()}`);
+  await wheelsStill();
+  // Dragningen själv är tre tal (från :33); glidningen efter är högst FLING_MAX = 30 till.
+  const moved = (33 - Number((await value()).slice(3)) + 60) % 60;
+  assert.ok(moved > 3 && moved <= 33, `snärten gick längre än tre tal och högst 30 till: ${await value()}`);
 
   // Ett klick utan rörelse på talet under väljer det.
   const before = await value();
   const hours = await box('#t .kh-time-picker__wheel');
   await page.mouse.click(hours.left + 50, hours.top + 112);
-  await page.waitForFunction((before) => document.getElementById('t').value !== before, before);
-  assert.equal((await value()).slice(0, 2), '08');
+  await page.waitForFunction(() => document.getElementById('t').value.startsWith('08'));
+  assert.equal((await value()).slice(3), before.slice(3), 'klicket på timmarna rör inte minuterna');
 });
 
 test('tidsväljare: i en stängd dialog visar hjulen rätt tid när dialogen öppnas', async () => {
@@ -1119,6 +1131,28 @@ test('rad som går att radera: Radera i felfärgen sist bland radens knappar; sv
   assert.equal(await style('[data-skarmdump="Foldout_radera"] kh-swipe .kh-swipe__background', 'display'), 'none', 'syns bara medan raden dras');
   assert.equal(await style('[data-skarmdump="SwipeToDelete_svept"] kh-swipe .kh-swipe__background', 'background-color'), await themeColor('--kh-error-container'));
   assert.equal(await style('[data-skarmdump="SwipeToDelete_svept"] kh-swipe[tone="hide"] .kh-swipe__background', 'background-color'), await themeColor('--kh-primary-container'));
+});
+
+test('raderbar rad i en utfälld rad: stängd på den tonade ytan, öppen på kortets yta, indragen', async () => {
+  const rows = '[data-skarmdump="Foldout_inre"] kh-swipe.kh-swipe--in-foldout';
+  const [closed, open] = await page.evaluate((rows) => {
+    const [a, b] = document.querySelectorAll(rows);
+    return [a, b].map((s) => getComputedStyle(s.querySelector(':scope > .kh-foldout')).backgroundColor);
+  }, rows);
+  assert.equal(closed, await style('[data-skarmdump="Foldout_inre"] .kh-foldout:has(> [aria-controls="fold-i"])', 'background-color'), 'stängd = den yttre radens tonade yta');
+  assert.equal(open, await themeColor('--kh-card'));
+  assert.notEqual(closed, open);
+  assert.equal(await style(rows, 'margin-inline-start'), `${tokens.spacing.s}px`);
+  // En vanlig rad (Husjakts annonslänk) i samma läge är också platt.
+  await mount('<div class="kh-foldout" style="--kh-foldout-surface: rgb(1, 2, 3)"><button class="kh-row kh-foldout__header" aria-expanded="true">x</button><div class="kh-foldout__content"><kh-swipe class="kh-swipe--in-foldout" label="Radera"><a class="kh-row" id="lank" href="#">Länk</a></kh-swipe></div></div>');
+  assert.equal(await style('#lank', 'background-color'), 'rgb(1, 2, 3)');
+});
+
+test('Radera i felfärgen lyfts inte av djupet, som AppButton', async () => {
+  await mount('<button class="kh-btn kh-btn--destructive-text" id="a">Radera</button><button class="kh-btn kh-btn--destructive" id="b">Radera</button>', { depth: true });
+  assert.equal(await style('#a', 'box-shadow'), 'none');
+  assert.equal(await style('#a', 'background-image'), 'none');
+  assert.notEqual(await style('#b', 'box-shadow'), 'none', 'den fyllda lyfts fortfarande');
 });
 
 test('oskärpa under sidhuvudet: ingen i vila, tonar in med ihopfällningen, 8 suddigt och 24 lång', async () => {
