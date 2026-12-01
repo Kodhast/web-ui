@@ -997,6 +997,29 @@
 </section>
 
 <section class="galleri-del">
+  <h2 class="kh-text-caption">Ikonernas rörelser (stillbild där de stannar) · Webb_ikonrorelser</h2>
+  <div class="ram" data-skarmdump="Webb_ikonrorelser">
+    <div class="kh-card">
+      <label class="kh-row kh-switch-row" id="rorelse-klocka"><span class="kh-row__leading"><svg class="kh-icon kh-switch-row__icon" aria-hidden="true"><use href="../icons.svg#bell"/></svg></span><span class="kh-row__text"><span class="kh-row__title">Påminnelse</span><span class="kh-row__subtitle">Kväll 21:00</span></span><input type="checkbox" role="switch" class="kh-switch" checked></label>
+      <label class="kh-row kh-switch-row"><span class="kh-row__leading"><svg class="kh-icon kh-switch-row__icon" aria-hidden="true"><use href="../icons.svg#bell"/></svg></span><span class="kh-row__text"><span class="kh-row__title">Påminnelse</span><span class="kh-row__subtitle">Morgon 07:30</span></span><input type="checkbox" role="switch" class="kh-switch"></label>
+    </div>
+    <div class="kh-card">
+      <div class="kh-row"><span class="kh-row__text"><span class="kh-row__title">Solskydd SPF 50</span><span class="kh-row__subtitle">1 tub</span></span><span class="kh-row__trailing"><button class="kh-icon-btn kh-favorite" id="rorelse-stjarna" type="button" aria-pressed="true" aria-label="Ta bort Solskydd som favorit"><svg><use href="../icons.svg#star-filled"/></svg></button></span></div>
+      <div class="kh-row"><span class="kh-row__text"><span class="kh-row__title">Alvedon 500 mg</span><span class="kh-row__subtitle">20 tabletter</span></span><span class="kh-row__trailing"><button class="kh-icon-btn kh-favorite" type="button" aria-pressed="false" aria-label="Markera Alvedon som favorit"><svg><use href="../icons.svg#star"/></svg></button></span></div>
+    </div>
+    <kh-swipe label="Radera" id="rorelse-svep" data-state="dragging" style="--kh-swipe-offset: -60%">
+      <div class="kh-swipe__background" aria-hidden="true"><svg><use href="../icons.svg#delete"/></svg></div>
+      <div class="kh-row"><span class="kh-row__text"><span class="kh-row__title">Alvedon 500 mg</span></span></div>
+    </kh-swipe>
+    <kh-swipe label="Radera" data-state="dragging" data-armed style="--kh-swipe-offset: -80%">
+      <div class="kh-swipe__background" aria-hidden="true"><svg><use href="../icons.svg#delete"/></svg></div>
+      <div class="kh-row"><span class="kh-row__text"><span class="kh-row__title">Solskydd SPF 50</span></span></div>
+    </kh-swipe>
+    <kh-refresh icon="../icons.svg#refresh" id="rorelse-dra" data-state="pulling" style="--kh-refresh-fraction: 1; block-size: 96px"></kh-refresh>
+  </div>
+</section>
+
+<section class="galleri-del">
   <h2 class="kh-text-caption">Prova: rulla, dra ned (på telefonen) och byt flik</h2>
   <div class="ram prova kh-depth">
     <div class="rullar">
@@ -1022,7 +1045,7 @@
         <button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Karta"><svg><use href="#i-clock"/></svg><span class="kh-toolbar__label">Karta</span><span class="kh-toolbar__badge">3</span></button>
         <button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Natten"><svg><use href="#i-check"/></svg><span class="kh-toolbar__label">Natten</span></button>
       </div>
-      <button class="kh-toolbar__action" type="button" aria-label="Lägg till" popovertarget="meny-prova"><svg><use href="#i-add"/></svg></button>
+      <button class="kh-toolbar__action" type="button" aria-label="Lägg till" popovertarget="meny-prova"><svg><use href="../icons.svg#add"/></svg></button>
     </kh-toolbar>
     <div class="kh-menu" id="meny-prova" popover>
       <button class="kh-menu__item" type="button"><svg><use href="#i-add"/></svg>Klistra in en länk</button>
