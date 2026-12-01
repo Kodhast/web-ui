@@ -22,13 +22,15 @@ const PREFIX = {
 
 const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
-/** Ett värde i dp (= CSS-px), "full" (helt rundad), en lista med hörn, ett rent tal (skala) eller en färg (#RRGGBB). */
+/** Ett värde i dp (= CSS-px), "full" (helt rundad), en andel ("25%"), en lista med hörn, ett rent tal (skala) eller en färg (#RRGGBB). */
 export function cssValue(group, value) {
   if (group === 'color') {
     if (typeof value !== 'string' || !/^#[0-9A-F]{6}$/i.test(value)) throw new Error(`Okänd färg i color: ${JSON.stringify(value)}`);
     return value;
   }
   if (value === 'full') return '9999px';
+  // En andel av sidan (voteTile "25%") står kvar som procent: border-radius räknar den mot elementets mått.
+  if (typeof value === 'string' && /^\d+(\.\d+)?%$/.test(value)) return value;
   if (Array.isArray(value)) return value.map((v) => cssValue(group, v)).join(' ');
   if (typeof value !== 'number') throw new Error(`Okänt värde i ${group}: ${JSON.stringify(value)}`);
   // Skalor (pressedScale) saknar enhet; allt annat är dp.

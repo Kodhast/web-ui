@@ -1483,3 +1483,164 @@ test('rörelser: svepet förbi gränsen gör bakgrunden helröd och papperskorge
 test('rörelser: utan kh-refresh icon står prickarna kvar', async () => {
   assert.equal(await page.evaluate(() => document.querySelector('[data-skarmdump="AppPullToRefresh_prickar"] .kh-refresh__indicator > kh-dots') !== null), true);
 });
+
+/** En röstknapp (#38) med sin meny, och ett märke; [style] sätter appens färger. */
+const voteHtml = (vote = '', style = '') => `<div style="display: flex; justify-content: flex-end; inline-size: 360px; ${style}">
+    <button class="kh-icon-btn kh-vote" id="rost" type="button" popovertarget="rm" data-vote="${vote}" aria-label="Hur var Shakshuka?"><svg><use href="../icons.svg#vote-${vote || 'none'}"/></svg></button>
+  </div>
+  <div class="kh-menu kh-menu--icons" id="rm" popover role="menu" style="${style}">
+    <button class="kh-icon-btn kh-vote__choice" id="up" type="button" role="menuitemradio" aria-checked="false" data-vote="up" aria-label="Ny favorit"><svg><use href="../icons.svg#vote-up"/></svg></button>
+    <button class="kh-icon-btn kh-vote__choice" id="neutral" type="button" role="menuitemradio" aria-checked="false" data-vote="neutral" aria-label="Ok"><svg><use href="../icons.svg#vote-neutral"/></svg></button>
+    <button class="kh-icon-btn kh-vote__choice" id="down" type="button" role="menuitemradio" aria-checked="false" data-vote="down" aria-label="Aldrig mer"><svg><use href="../icons.svg#vote-down"/></svg></button>
+  </div>
+  <span class="kh-vote-mark" id="mark" role="img" data-vote="down" aria-label="Aldrig mer" style="${style}"><svg><use href="../icons.svg#vote-down"/></svg></span>`;
+const menuOpen = () => page.evaluate(() => document.getElementById('rm').matches(':popover-open'));
+const voteEvents = () => page.evaluate(() => {
+  window.votes = [];
+  document.getElementById('rost').addEventListener('kh-vote', (e) => window.votes.push(e.detail.vote));
+});
+
+test('röstknappen: ett tryck öppnar menyn; ett val röstar, byter ikon, stänger och meddelar kh-vote; den valda igen ger null', async () => {
+  await mount(voteHtml());
+  await voteEvents();
+  await page.click('#rost');
+  assert.equal(await menuOpen(), true, 'knappen öppnar menyn');
+  assert.deepEqual(await page.$$eval('#rm .kh-vote__choice', (b) => b.map((c) => [c.getAttribute('role'), c.getAttribute('aria-checked'), c.getAttribute('aria-label')])),
+    [['menuitemradio', 'false', 'Ny favorit'], ['menuitemradio', 'false', 'Ok'], ['menuitemradio', 'false', 'Aldrig mer']]);
+  const knapp = await box('#rost');
+  const meny = await box('#rm');
+  assert.ok(Math.abs(meny.top - knapp.bottom) <= 1 && Math.abs(meny.right - knapp.right) <= 1, 'menyn under knappen, linjerad med högerkanten');
+  await page.click('#neutral');
+  assert.equal(await menuOpen(), false, 'ett val stänger');
+  assert.equal(await page.getAttribute('#rost', 'data-vote'), 'neutral');
+  assert.equal(await page.getAttribute('#rost use', 'href'), '../icons.svg#vote-neutral');
+  // Menyn visar rösten med ring nästa gång.
+  await page.click('#rost');
+  assert.deepEqual(await page.$$eval('#rm .kh-vote__choice', (b) => b.map((c) => c.getAttribute('aria-checked'))), ['false', 'true', 'false']);
+  assert.equal(await style('#neutral', 'border-top-width'), '2px');
+  assert.equal(await style('#neutral', 'border-top-color'), await themeColor('--kh-on-surface'));
+  assert.equal(await style('#up', 'border-top-width'), '0px');
+  await page.click('#down');
+  await page.click('#rost');
+  await page.click('#down');
+  assert.equal(await page.getAttribute('#rost', 'data-vote'), '', 'den valda igen tar bort rösten');
+  assert.equal(await page.getAttribute('#rost use', 'href'), '../icons.svg#vote-none');
+  assert.deepEqual(await page.evaluate(() => window.votes), ['neutral', 'down', null]);
+});
+
+test('röstknappen: tryck utanför eller Escape stänger utan händelse; menyn följer en röst som appen satt', async () => {
+  await mount(voteHtml());
+  await voteEvents();
+  await page.click('#rost');
+  await page.mouse.click(10, 400);
+  assert.equal(await menuOpen(), false, 'tryck utanför stänger');
+  await page.click('#rost');
+  await page.keyboard.press('Escape');
+  assert.equal(await menuOpen(), false, 'Escape stänger');
+  assert.deepEqual(await page.evaluate(() => window.votes), [], 'ingen händelse');
+  assert.equal(await page.getAttribute('#rost', 'data-vote'), '');
+  await page.evaluate(() => document.getElementById('rost').setAttribute('data-vote', 'up'));
+  await page.click('#rost');
+  assert.deepEqual(await page.$$eval('#rm .kh-vote__choice', (b) => b.map((c) => c.getAttribute('aria-checked'))), ['true', 'false', 'false']);
+  await page.keyboard.press('Escape');
+});
+
+test('röstknappen: flera knappar kan dela en meny – valet gäller knappen som öppnade den', async () => {
+  await mount(`<button class="kh-icon-btn kh-vote" id="a" type="button" popovertarget="delad" data-vote="" aria-label="A"><svg><use href="../icons.svg#vote-none"/></svg></button>
+    <button class="kh-icon-btn kh-vote" id="b" type="button" popovertarget="delad" data-vote="" aria-label="B"><svg><use href="../icons.svg#vote-none"/></svg></button>
+    <div class="kh-menu kh-menu--icons" id="delad" popover role="menu"><button class="kh-icon-btn kh-vote__choice" id="d-up" type="button" role="menuitemradio" data-vote="up" aria-label="Ja"><svg><use href="../icons.svg#vote-up"/></svg></button></div>`);
+  await page.click('#b');
+  await page.click('#d-up');
+  assert.deepEqual([await page.getAttribute('#a', 'data-vote'), await page.getAttribute('#b', 'data-vote')], ['', 'up']);
+});
+
+test('röstknappen: utan röst prickarna i primärfärgen utan platta; med röst plattan (20 av 24, hörn voteTile) i röstens färger; menyn på en rad', async () => {
+  assert.equal(tokens.radius.voteTile, '25%');
+  assert.equal((await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--kh-radius-vote-tile'))).trim(), '25%');
+  await mount(voteHtml());
+  assert.equal(await style('#rost', 'color'), await themeColor('--kh-primary'));
+  assert.equal(await style('#rost', 'content', '::before'), 'none', 'ingen platta utan röst');
+  assert.equal(await style('#rost > svg', 'width'), '36px');
+  const expected = {
+    up: ['--kh-primary-container', '--kh-on-primary-container'],
+    neutral: ['--kh-primary-container', '--kh-on-primary-container'],
+    down: ['--kh-error-container', '--kh-on-error-container']
+  };
+  for (const [vote, [container, content]] of Object.entries(expected)) {
+    await mount(voteHtml(vote));
+    assert.equal(await style('#rost', 'background-color', '::before'), await themeColor(container), `${vote}: plattan`);
+    assert.equal(await style('#rost', 'color'), await themeColor(content), `${vote}: ansiktet`);
+    assert.equal(await style('#rost', 'width', '::before'), '30px');
+    assert.equal(await style('#rost', 'border-top-left-radius', '::before'), '25%');
+  }
+  await page.click('#rost');
+  assert.equal(await style('#rm', 'flex-direction'), 'row');
+  const choices = await page.$$eval('#rm .kh-vote__choice', (b) => b.map((c) => c.getBoundingClientRect().top));
+  assert.equal(new Set(choices).size, 1, 'valen står på en rad');
+  assert.equal(await style('#up > svg', 'width'), '40px');
+  assert.ok(Math.abs(parseFloat(await style('#up', 'width', '::before')) - (40 * 20) / 24) < 0.01, 'menyns platta 20 av 40');
+  await page.keyboard.press('Escape');
+  assert.equal(await style('#mark > svg', 'width'), `${tokens.iconSize.button}px`);
+  assert.equal(await style('#mark', 'background-color', '::before'), await themeColor('--kh-error-container'));
+});
+
+test('röstknappen: appens färger för de tre rösterna', async () => {
+  const colors = { up: ['rgb(200, 240, 210)', 'rgb(13, 107, 47)'], neutral: ['rgb(207, 224, 214)', 'rgb(31, 77, 58)'], down: ['rgb(247, 220, 217)', 'rgb(156, 43, 35)'] };
+  const style_ = Object.entries(colors).map(([v, [c, f]]) => `--kh-vote-${v}-container: ${c}; --kh-vote-${v}: ${f};`).join(' ');
+  for (const [vote, [container, content]] of Object.entries(colors)) {
+    await mount(voteHtml(vote, style_));
+    assert.equal(await style('#rost', 'background-color', '::before'), container, `${vote}: plattan`);
+    assert.equal(await style('#rost', 'color'), content, `${vote}: ansiktet`);
+  }
+});
+
+test('röstknappen: ögonen hoppar en gång vid en ny röst, det andra 150 ms efter; inte när rösten tas bort; stilla utan animeringar', async () => {
+  await mount(voteHtml());
+  await page.click('#rost');
+  await page.click('#up');
+  const eyes = await page.evaluate(() => [...document.querySelectorAll('#rost .kh-vote__eye')].map((g) => {
+    const [a] = g.getAnimations();
+    a.pause();
+    a.currentTime = 225; // det första ögat högst upp, det andra 75 ms in
+    return g.getBoundingClientRect().top;
+  }));
+  assert.equal(eyes.length, 2, 'två ögon hoppar');
+  const rest = await page.evaluate(() => {
+    // I vila: början av vart ögas hopp (det andra efter sin fördröjning; före den skulle animationend komma).
+    document.querySelectorAll('#rost .kh-vote__eye').forEach((g, i) => { g.getAnimations()[0].currentTime = i * 150; });
+    return [...document.querySelectorAll('#rost .kh-vote__eye')].map((g) => g.getBoundingClientRect().top);
+  });
+  // 70 % av ögat (3,4 av 24) i en ikon på 36: 3,57 px.
+  assert.ok(Math.abs(rest[0] - eyes[0] - 3.57) < 0.1, `det första ögat högst upp (${rest[0] - eyes[0]})`);
+  assert.ok(rest[1] - eyes[1] > 0.5 && rest[1] - eyes[1] < 3, 'det andra på väg upp');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#rost svg > use')).visibility), 'hidden', 'appens ikon göms under hoppet');
+  await page.evaluate(() => document.querySelectorAll('#rost .kh-vote__eye').forEach((g) => g.getAnimations()[0].finish()));
+  await page.waitForFunction(() => !document.querySelector('#rost .kh-vote__hop'));
+  assert.equal(await page.evaluate(() => document.querySelector('#rost svg').hasAttribute('data-hop')), false, 'lagret borta efter hoppet');
+  await page.click('#rost');
+  await page.click('#up');
+  assert.equal(await page.evaluate(() => document.querySelector('#rost .kh-vote__hop')), null, 'inget hopp när rösten tas bort');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  try {
+    await page.click('#rost');
+    await page.click('#down');
+    assert.equal(await page.getAttribute('#rost', 'data-vote'), 'down');
+    assert.equal(await page.evaluate(() => document.querySelector('#rost .kh-vote__hop')), null, 'stilla utan animeringar');
+  } finally {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+  }
+});
+
+test('röstknappen: en ny röst mitt i ett hopp ersätter hoppet – ett lager, appens ikon gömd tills det landat', async () => {
+  await mount(voteHtml());
+  await page.click('#rost');
+  await page.click('#up');
+  await page.click('#rost');
+  await page.click('#down');
+  await page.waitForTimeout(50);
+  assert.equal(await page.evaluate(() => document.querySelectorAll('#rost .kh-vote__hop').length), 1);
+  assert.equal(await page.evaluate(() => document.querySelector('#rost svg').hasAttribute('data-hop')), true, 'det gamla hoppets slut rör inte det nya');
+  assert.equal(await page.getAttribute('#rost .kh-vote__hop use', 'href'), '../icons.svg#vote-down');
+  await page.waitForFunction(() => !document.querySelector('#rost .kh-vote__hop'));
+  assert.equal(await page.evaluate(() => document.querySelector('#rost svg').hasAttribute('data-hop')), false);
+});
