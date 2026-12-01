@@ -206,7 +206,7 @@ npm run jamfor -- ../android-ui/ui-components/src/test/screenshots   # Android b
 
 Galleriet: öppna `gallery/index.html` i en webbläsare (`?tema=ljust` eller `?tema=mork`).
 
-**En ny version:** höj `version` i `package.json` och lägg en rad i versionshistoriken i PR:en; efter sammanslagningen
+**En ny version:** höj `version` i `package.json` och lägg en rad i versionshistoriken i PR:en (`npm run kontroll` fäller när `src/`, `tokens.json` eller `icons.svg` ändrats utan det, `scripts/version.mjs`); efter sammanslagningen
 taggas `main` med `v<version>`: Actions → Tagga → Run workflow på `main` (`tagga.yml`, bara för hand).
 
 **Nya ikoner i android-ui:** kopiera `icons.svg` från android-ui:s `main` oförändrad, lägg nya namn i galleriets
