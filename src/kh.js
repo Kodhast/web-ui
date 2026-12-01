@@ -355,6 +355,8 @@
    *   Komponentgalleriet står bara med gallery-href eller attributet gallery; Logga in bara med sign-in-href
    *   eller attributet sign-in. sign-in-note är en undertext under Logga in. sign-out-text byter texten i
    *   frågan "Logga ut?" när standardtexten inte stämmer för appen (kodhast.com).
+   * - no-settings, no-about: utan raden Inställningar respektive Om. Bara för kodhast.com, som inte är en app
+   *   (Mats beslut, android-ui #142): Inställningar bara för den som får öppna dem, ingen Om.
    * - extra: appens egna rader efter Inställningar, som JSON [{ label, href, icon }] där icon är en
    *   svg-adress (icons.svg#refresh). Bara för godkända undantag (Husjakts Status).
    * - update: en nyare version ("0.20.0"). Med version-url (t.ex. "version.json", som svarar
@@ -365,7 +367,7 @@
   class KhAccountMenu extends HTMLElement {
     static observedAttributes = [
       'app', 'name', 'email', 'photo', 'online', 'settings-href', 'about-href', 'gallery-href', 'gallery',
-      'sign-in-href', 'sign-in', 'sign-in-note', 'sign-out-href', 'sign-out-text', 'extra', 'update'
+      'sign-in-href', 'sign-in', 'sign-in-note', 'sign-out-href', 'sign-out-text', 'extra', 'update', 'no-settings', 'no-about'
     ];
 
     #id = `kh-account-menu-${++accountMenus}`;
@@ -532,7 +534,9 @@
         menu.append(row, this.#divider());
       }
 
-      menu.append(this.#item({ label: 'Inställningar', icon: 'settings', href: this.getAttribute('settings-href'), action: 'settings', navigates: true }));
+      if (!this.hasAttribute('no-settings')) {
+        menu.append(this.#item({ label: 'Inställningar', icon: 'settings', href: this.getAttribute('settings-href'), action: 'settings', navigates: true }));
+      }
       if (this.hasAttribute('gallery-href') || this.hasAttribute('gallery')) {
         menu.append(this.#item({ label: 'Komponentgalleri', icon: 'gallery', href: this.getAttribute('gallery-href'), action: 'gallery', navigates: true }));
       }
@@ -540,7 +544,7 @@
         menu.append(this.#item({ label: extra.label, iconHref: extra.icon, href: extra.href, action: extra.action ?? extra.label, navigates: true }));
       }
       const update = this.getAttribute('update');
-      menu.append(this.#item({
+      if (!this.hasAttribute('no-about')) menu.append(this.#item({
         label: `Om ${app}`,
         icon: 'about',
         href: this.getAttribute('about-href'),

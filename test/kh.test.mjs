@@ -1769,6 +1769,17 @@ test('kontomenyn: sign-out-text byter texten i frågan "Logga ut?"', async () =>
   assert.equal(text, 'Du loggas ut från alla webbappar.');
 });
 
+test('kontomenyn: no-settings och no-about tar bort raderna, annars samma ordning', async () => {
+  await mount('<kh-account-menu app="Kodhäst" name="Anna Berg" no-settings no-about></kh-account-menu>');
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('#prov kh-account-menu .kh-menu__item')].map((i) => i.textContent.trim()));
+  assert.deepEqual(rows, ['Logga ut']);
+  await mount('<kh-account-menu app="Kodhäst" name="Anna Berg" no-about></kh-account-menu>');
+  const rows2 = await page.evaluate(() =>
+    [...document.querySelectorAll('#prov kh-account-menu .kh-menu__item')].map((i) => i.textContent.trim()));
+  assert.deepEqual(rows2, ['Inställningar', 'Logga ut']);
+});
+
 test('kontomenyn: frågar version-url, och en nyare version ger raden, pricken i sidhuvudet och kh-update en gång', async () => {
   let asked = 0;
   await page.route('https://prov.example/version.json', (route) => {
