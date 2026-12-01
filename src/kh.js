@@ -936,7 +936,9 @@
     const button = menu && (voteOwners.get(menu) ?? document.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`));
     return button?.classList.contains('kh-vote') ? button : null;
   };
-  const voteOf = (element) => element.getAttribute('data-vote') || null;
+  // Bara de tre rösterna: ett annat data-vote räknas som ingen röst och hamnar aldrig i ikonens href.
+  const VOTES = ['up', 'neutral', 'down'];
+  const voteOf = (element) => VOTES.find((vote) => vote === element.getAttribute('data-vote')) ?? null;
   const SVG = 'http://www.w3.org/2000/svg';
 
   // Menyn visar knappens röst när den öppnas, också när appen satt rösten själv.
@@ -955,7 +957,7 @@
     const choice = event.target.closest?.('.kh-vote__choice');
     const menu = choice?.closest('.kh-menu');
     const button = voteFor(menu);
-    if (!button) return;
+    if (!button || !voteOf(choice)) return;
     const vote = voteOf(choice) === voteOf(button) ? null : voteOf(choice);
     button.setAttribute('data-vote', vote ?? '');
     const use = button.querySelector('use');
@@ -963,7 +965,7 @@
     if (href) use.setAttribute('href', href.replace(/#vote-[a-z]+$/, `#vote-${vote ?? 'none'}`));
     for (const other of menu.querySelectorAll('.kh-vote__choice')) other.setAttribute('aria-checked', String(other === choice && vote !== null));
     menu.hidePopover();
-    if (vote && use && !matchMedia('(prefers-reduced-motion: reduce)').matches) hopEyes(button.querySelector('svg'), use.getAttribute('href'));
+    if (vote && use && !matchMedia('(prefers-reduced-motion: reduce)').matches) hopEyes(button.querySelector('svg'), use);
     button.dispatchEvent(new CustomEvent('kh-vote', { bubbles: true, detail: { vote } }));
   });
 
@@ -972,7 +974,7 @@
    * (övre fjärdedelarna) för sig, som hoppar med kh-vote-hop. Appens egen <use> göms under tiden och rörs inte;
    * lagret tas bort när det andra ögat landat.
    */
-  function hopEyes(svg, href) {
+  function hopEyes(svg, use) {
     svg.querySelector('.kh-vote__hop')?.remove();
     const element = (name, attributes) => {
       const node = document.createElementNS(SVG, name);
@@ -982,7 +984,10 @@
     // Ett utsnitt av ikonen i 24-rutan: x, y, bredd och höjd.
     const part = (x, y, w, h) => {
       const clip = element('svg', { x, y, width: w, height: h, viewBox: `${x} ${y} ${w} ${h}` });
-      clip.append(element('use', { href, width: 24, height: 24 }));
+      const copy = use.cloneNode(false);
+      copy.setAttribute('width', '24');
+      copy.setAttribute('height', '24');
+      clip.append(copy);
       return clip;
     };
     const layer = element('svg', { class: 'kh-vote__hop', width: '100%', height: '100%', viewBox: '0 0 24 24' });

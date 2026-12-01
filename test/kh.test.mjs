@@ -1644,3 +1644,15 @@ test('röstknappen: en ny röst mitt i ett hopp ersätter hoppet – ett lager, 
   await page.waitForFunction(() => !document.querySelector('#rost .kh-vote__hop'));
   assert.equal(await page.evaluate(() => document.querySelector('#rost svg').hasAttribute('data-hop')), false);
 });
+
+test('röstknappen: ett val med okänt data-vote gör ingenting', async () => {
+  await mount(voteHtml('up'));
+  await voteEvents();
+  await page.evaluate(() => document.getElementById('down').setAttribute('data-vote', 'x"><img>'));
+  await page.click('#rost');
+  await page.click('#down');
+  assert.equal(await page.getAttribute('#rost', 'data-vote'), 'up');
+  assert.equal(await page.getAttribute('#rost use', 'href'), '../icons.svg#vote-up');
+  assert.deepEqual(await page.evaluate(() => window.votes), []);
+  await page.keyboard.press('Escape');
+});
