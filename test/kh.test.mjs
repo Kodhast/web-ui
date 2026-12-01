@@ -21,6 +21,9 @@ before(async () => {
   browser = await chromium.launch({ args: ['--allow-file-access-from-files'] }); // icons.svg via <use> från file://
   page = await browser.newPage({ viewport: { width: 440, height: 900 } });
   await page.goto(`${gallery}?tema=ljust`);
+  // Ett tryck väntar ut menyernas rörelse, som en människa gör: en meny på väg flyttar sina rader under fingret.
+  const click = page.click.bind(page);
+  page.click = async (...args) => { await menusSettled(); return click(...args); };
   bare.page = await browser.newPage({ viewport: { width: 440, height: 900 } });
   await bare.page.goto(`${bareGallery}?tema=ljust`);
 });
@@ -31,6 +34,7 @@ after(async () => {
 
 /** Lägger [html] överst i sidan, utanför galleriets ramar, (med djup om [depth]) och returnerar ramens id. */
 async function mount(html, { depth = false } = {}) {
+  await menusSettled();
   return page.evaluate(
     ({ html, depth }) => {
       document.getElementById('prov')?.remove();
@@ -71,7 +75,14 @@ const wheelsStill = () =>
     if (window.__wheelTops !== tops) { window.__wheelTops = tops; window.__wheelSince = now; }
     return now - window.__wheelSince >= 300;
   }, null, { polling: 50 });
-const box = (selector) => page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().toJSON(), selector);
+/** Väntar tills menyernas rörelse (tona in och växa, tona bort) är klar, så att mått och tryck inte träffar en meny på väg. */
+const menusSettled = () => page.evaluate(() => Promise.all(document.getAnimations()
+  .filter((a) => a.effect?.target?.classList?.contains('kh-menu'))
+  .map((a) => a.finished.catch(() => {}))));
+const box = async (selector) => {
+  await menusSettled();
+  return page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().toJSON(), selector);
+};
 /** Var segmentvalets pill (spårets ::before) ritas just nu: spårets ruta plus pillens läge, bredd och förskjutning. */
 const pillBox = (selector) =>
   page.evaluate((selector) => {
@@ -801,6 +812,39 @@ test('flikrad: huvudknappen öppnar menyn ovanför sig, och ett val stänger den
   await page.click('#val');
   assert.equal(await page.evaluate(() => document.getElementById('m').matches(':popover-open')), false);
   await page.waitForFunction(() => document.getElementById('plus').getAttribute('aria-expanded') === 'false');
+});
+
+test('meny: tonar in och växer från 0,9 ut från knappen, och tonar bara bort när den stängs (AppMenu)', async () => {
+  await mount(`<div style="display: flex; justify-content: flex-end; inline-size: 360px">
+      <button class="kh-icon-btn" id="ak" popovertarget="am" aria-label="Kontot"><svg></svg></button>
+    </div>
+    <div class="kh-menu" id="am" popover><button class="kh-menu__item" id="aval">Inställningar</button></div>`);
+  const transitions = () => page.evaluate(() => document.getElementById('am').getAnimations()
+    .map((a) => ({ prop: a.transitionProperty, from: a.effect.getKeyframes()[0] })));
+  await page.click('#ak');
+  const opening = await transitions();
+  const props = opening.map((t) => t.prop).sort();
+  assert.ok(props.includes('opacity') && props.includes('scale'), `in: opacitet och skala (${props})`);
+  assert.equal(opening.find((t) => t.prop === 'scale').from.scale, '0.9', 'växer från 0,9');
+  assert.equal(await style('#am', 'transform-origin').then((o) => o.split(' ')[1]), '0px', 'från överkanten');
+  await menusSettled();
+  await page.evaluate(() => document.getElementById('am').hidePopover());
+  const closing = (await transitions()).map((t) => t.prop);
+  assert.ok(closing.includes('opacity') && !closing.includes('scale'), `ut: bara opacitet (${closing})`);
+});
+
+test('skärmbyte: kh-forward glider in den nya vyn från höger och tonar fram, kh-back åt andra hållet (AppTransitions)', async () => {
+  for (const [type, inName, outName] of [['kh-forward', 'kh-view-in-end', 'kh-view-out-start'], ['kh-back', 'kh-view-in-start', 'kh-view-out-end']]) {
+    const names = await page.evaluate(async (type) => {
+      const vt = document.startViewTransition({ update: () => {}, types: [type] });
+      await vt.ready;
+      const found = document.getAnimations().map((a) => `${a.effect.pseudoElement} ${a.animationName}`);
+      vt.skipTransition();
+      return found;
+    }, type);
+    assert.ok(names.includes(`::view-transition-new(root) ${inName}`), `${type}: ny vy ${inName} (${names})`);
+    assert.ok(names.includes(`::view-transition-old(root) ${outName}`), `${type}: gammal vy ${outName}`);
+  }
 });
 
 test('meny vid en knapp: öppnar under knappen linjerad med högerkanten, också när appen öppnar den själv', async () => {
