@@ -24,7 +24,7 @@
   "style": "./src/kh.css",
   "scripts": {
     "tokens": "node scripts/tokens.mjs",
-    "kontroll": "node scripts/tokens.mjs --check && node --test test/*.test.mjs",
+    "kontroll": "node scripts/tokens.mjs --check && node scripts/version.mjs && node --test test/*.test.mjs",
     "skarmdumpar": "node scripts/skarmdumpar.mjs",
     "jamfor": "node scripts/jamfor.mjs"
   },
