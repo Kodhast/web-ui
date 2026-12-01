@@ -1401,3 +1401,85 @@ test('ikoner: varje symbol i icons.svg visas i galleriet, ritas och tar textens 
   // Strecket ligger i symbolens skugga och syns inte i getComputedStyle; färgen är currentColor i varje symbol.
   assert.equal((sprite.match(/stroke="currentColor"/g) ?? []).length, ids.length, 'varje symbol stryks i textens färg');
 });
+
+test('rörelser: plusset vrids till kryss, klockan ringer när den slås på, stjärnan växlar och studsar', async () => {
+  await mount(`<kh-toolbar><div class="kh-toolbar__tabs"></div><button class="kh-toolbar__action" id="fab" type="button" aria-label="Lägg till" popovertarget="rm"><svg><use href="../icons.svg#add"/></svg></button></kh-toolbar>
+    <div class="kh-menu" id="rm" popover><button class="kh-menu__item" type="button">Ny</button></div>
+    <label class="kh-row kh-switch-row"><span class="kh-row__leading"><svg class="kh-icon kh-switch-row__icon" id="klocka"><use href="../icons.svg#bell"/></svg></span><span class="kh-row__text"><span class="kh-row__title">Påminnelse</span></span><input type="checkbox" role="switch" class="kh-switch" id="sw"></label>
+    <button class="kh-icon-btn kh-favorite" id="fav" type="button" aria-pressed="false" aria-label="Favorit"><svg><use href="../icons.svg#star"/></svg></button>`);
+  await page.click('#fab');
+  await page.waitForTimeout(400);
+  assert.equal(await style('#fab > svg', 'rotate'), '45deg');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  assert.equal(await style('#fab > svg', 'rotate'), 'none');
+
+  await page.click('#sw');
+  assert.equal(await page.evaluate(() => document.getElementById('klocka').hasAttribute('data-ring')), true, 'ringer när den slås på');
+  await page.waitForTimeout(700);
+  assert.equal(await style('#klocka', 'color'), await themeColor('--kh-primary'));
+  assert.equal(await page.evaluate(() => document.getElementById('klocka').hasAttribute('data-ring')), false, 'stannar');
+  await page.click('#sw');
+  assert.equal(await page.evaluate(() => document.getElementById('klocka').hasAttribute('data-ring')), false, 'ringer inte när den slås av');
+
+  await page.evaluate(() => {
+    window.favs = [];
+    document.getElementById('fav').addEventListener('kh-favorite', (e) => window.favs.push(e.detail.favorite));
+  });
+  await page.click('#fav');
+  assert.equal(await page.evaluate(() => document.querySelector('#fav use').getAttribute('href')), '../icons.svg#star-filled');
+  assert.equal(await page.evaluate(() => document.getElementById('fav').getAttribute('aria-pressed')), 'true');
+  assert.equal(await page.evaluate(() => document.querySelector('#fav svg').hasAttribute('data-pop')), true, 'studsar');
+  await page.waitForTimeout(450);
+  await page.click('#fav');
+  assert.equal(await page.evaluate(() => document.querySelector('#fav use').getAttribute('href')), '../icons.svg#star');
+  assert.equal(await page.evaluate(() => document.querySelector('#fav svg').hasAttribute('data-pop')), false, 'avmarkerad utan studs');
+  assert.deepEqual(await page.evaluate(() => window.favs), [true, false]);
+});
+
+test('rörelser: svepet förbi gränsen gör bakgrunden helröd och papperskorgen större; dra-ned med ikon vrids', async () => {
+  const touchPage = await browser.newPage({ viewport: { width: 440, height: 900 }, hasTouch: true });
+  try {
+    await touchPage.goto(`${gallery}?tema=ljust`);
+    await touchPage.evaluate(() => {
+      document.body.innerHTML = '<div class="kh-card" style="inline-size: 360px; margin: 40px"><kh-swipe id="s" label="Radera"><div class="kh-swipe__background" aria-hidden="true"><svg id="korg"><use href="../icons.svg#delete"/></svg></div><div class="kh-row" id="r"><div class="kh-row__text"><span class="kh-row__title">Promenad</span></div></div></kh-swipe></div>';
+    });
+    const hold = (dx) => touchPage.evaluate((dx) => {
+      const target = document.getElementById('r');
+      const touch = (x) => new Touch({ identifier: 1, target, clientX: x, clientY: 60 });
+      const fire = (type, x) => target.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: [touch(x)], changedTouches: [touch(x)] }));
+      fire('touchstart', 300);
+      for (let i = 1; i <= 10; i++) fire('touchmove', 300 + (dx * i) / 10);
+    }, dx);
+    const armed = () => touchPage.evaluate(() => document.getElementById('s').hasAttribute('data-armed'));
+    const read = (prop, sel) => touchPage.evaluate(({ prop, sel }) => getComputedStyle(document.querySelector(sel)).getPropertyValue(prop), { prop, sel });
+    await hold(-60);
+    assert.equal(await armed(), false, 'före gränsen');
+    await hold(-160);
+    assert.equal(await armed(), true, 'förbi gränsen');
+    await touchPage.waitForTimeout(450);
+    assert.equal(await read('scale', '#korg'), '1.12');
+    const error = await touchPage.evaluate(() => {
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--kh-error)';
+      document.body.append(probe);
+      return getComputedStyle(probe).color;
+    });
+    await touchPage.waitForTimeout(200);
+    assert.equal(await read('background-color', '#s > .kh-swipe__background'), error);
+    assert.deepEqual(await touchPage.evaluate(() => [...document.querySelector('#s > .kh-swipe__background').children].map((c) => c.localName)), ['svg', 'span'], 'ikonen före texten, som i Android');
+
+    await touchPage.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend', '<kh-refresh id="k" icon="../icons.svg#refresh" style="--kh-refresh-fraction: 0.5"><p>x</p></kh-refresh>');
+    });
+    assert.equal(await touchPage.evaluate(() => document.querySelector('#k > .kh-refresh__indicator use').getAttribute('href')), '../icons.svg#refresh');
+    assert.equal(await read('rotate', '#k > .kh-refresh__indicator > svg'), '135deg');
+    assert.equal(await touchPage.evaluate(() => document.querySelector('[data-skarmdump="Webb_ikonrorelser"]') === null), true, 'egen sida');
+  } finally {
+    await touchPage.close();
+  }
+});
+
+test('rörelser: utan kh-refresh icon står prickarna kvar', async () => {
+  assert.equal(await page.evaluate(() => document.querySelector('[data-skarmdump="AppPullToRefresh_prickar"] .kh-refresh__indicator > kh-dots') !== null), true);
+});
