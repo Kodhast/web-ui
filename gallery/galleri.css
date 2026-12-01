@@ -24,6 +24,9 @@ main { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr
 .ark { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .fyll { block-size: 640px; }
 .vanster { justify-content: flex-start; }
+.hoger { justify-content: flex-end; }
+/* Röstknappens meny ryms under knappen, som Roborazzi-bildens övre del. */
+.ram--rostmeny { block-size: 160px; }
 .prova { block-size: 560px; padding: 0; position: relative; }
 .prova kh-toolbar { position: absolute; inset-inline: 0; inset-block-end: 16px; }
 .stepper { display: inline-flex; align-items: center; gap: 4px; padding: 4px; border-radius: 9999px; background: var(--kh-primary-container); align-self: flex-start; }
