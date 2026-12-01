@@ -1774,6 +1774,8 @@ test('kontomenyn: no-settings och no-about tar bort raderna, annars samma ordnin
   const rows = await page.evaluate(() =>
     [...document.querySelectorAll('#prov kh-account-menu .kh-menu__item')].map((i) => i.textContent.trim()));
   assert.deepEqual(rows, ['Logga ut']);
+  const dividers = await page.evaluate(() => document.querySelectorAll('#prov kh-account-menu .kh-menu .kh-divider').length);
+  assert.equal(dividers, 1);
   await mount('<kh-account-menu app="Kodhäst" name="Anna Berg" no-about></kh-account-menu>');
   const rows2 = await page.evaluate(() =>
     [...document.querySelectorAll('#prov kh-account-menu .kh-menu__item')].map((i) => i.textContent.trim()));

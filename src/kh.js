@@ -552,8 +552,10 @@
         navigates: true,
         supporting: update ? `Ny version ${update} finns` : null
       }));
+      // En linje före Logga ut bara när någon rad står mellan den och kontoraden (no-settings och no-about).
+      const rowsAbove = menu.querySelector('.kh-menu__item') !== null;
       if (signedIn) {
-        menu.append(this.#divider(), this.#item({ label: 'Logga ut', icon: 'sign-out', action: 'sign-out-ask' }));
+        menu.append(...(rowsAbove ? [this.#divider()] : []), this.#item({ label: 'Logga ut', icon: 'sign-out', action: 'sign-out-ask' }));
       } else if (this.hasAttribute('sign-in-href') || this.hasAttribute('sign-in')) {
         menu.append(this.#divider(), this.#item({
           label: 'Logga in med Google',
