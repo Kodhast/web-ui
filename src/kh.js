@@ -353,7 +353,8 @@
    * - settings-href, about-href, gallery-href, sign-in-href, sign-out-href: raderna som länkar. Utan href är
    *   raden en knapp som meddelar kh-account (detail.action: settings, about, gallery, sign-in, sign-out).
    *   Komponentgalleriet står bara med gallery-href eller attributet gallery; Logga in bara med sign-in-href
-   *   eller attributet sign-in. sign-in-note är en undertext under Logga in.
+   *   eller attributet sign-in. sign-in-note är en undertext under Logga in. sign-out-text byter texten i
+   *   frågan "Logga ut?" när standardtexten inte stämmer för appen (kodhast.com).
    * - extra: appens egna rader efter Inställningar, som JSON [{ label, href, icon }] där icon är en
    *   svg-adress (icons.svg#refresh). Bara för godkända undantag (Husjakts Status).
    * - update: en nyare version ("0.20.0"). Med version-url (t.ex. "version.json", som svarar
@@ -364,7 +365,7 @@
   class KhAccountMenu extends HTMLElement {
     static observedAttributes = [
       'app', 'name', 'email', 'photo', 'online', 'settings-href', 'about-href', 'gallery-href', 'gallery',
-      'sign-in-href', 'sign-in', 'sign-in-note', 'sign-out-href', 'extra', 'update'
+      'sign-in-href', 'sign-in', 'sign-in-note', 'sign-out-href', 'sign-out-text', 'extra', 'update'
     ];
 
     #id = `kh-account-menu-${++accountMenus}`;
@@ -597,7 +598,9 @@
       title.textContent = 'Logga ut?';
       const text = document.createElement('p');
       text.className = 'kh-dialog__text';
-      text.textContent = `Det du sparat i ${app} finns kvar i ditt konto och kommer tillbaka när du loggar in igen.`;
+      text.textContent =
+        this.getAttribute('sign-out-text') ||
+        `Det du sparat i ${app} finns kvar i ditt konto och kommer tillbaka när du loggar in igen.`;
       const actions = document.createElement('div');
       actions.className = 'kh-dialog__actions';
       const cancel = document.createElement('button');
