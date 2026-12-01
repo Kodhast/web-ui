@@ -1642,7 +1642,8 @@ kh-header:not(:defined) > .kh-header__subtitle {
 .kh-menu__text { display: flex; flex-direction: column; min-inline-size: 0; }
 .kh-menu__supporting { font: var(--kh-type-caption); color: var(--kh-on-surface-variant); }
 .kh-menu__item > .kh-chevron { margin-inline-start: auto; color: var(--kh-on-surface-variant); }
-.kh-menu > .kh-divider { margin-block: var(--kh-space-s); }
+/* Också inuti en lista i menyn (web-ui-react lägger raderna i React Arias meny). */
+.kh-menu .kh-divider { margin-block: var(--kh-space-s); }
 /* Rubriken överst i menyn (AppMenuPopup.header), t.ex. kontoraden: inget tryckläge. */
 .kh-menu > .kh-row { pointer-events: none; }
 
