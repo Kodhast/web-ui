@@ -15,7 +15,7 @@ mkdirSync(out, { recursive: true });
 const pages = ['index.html', 'utan-kh-js.html', 'ram.html'].map((file) => pathToFileURL(join(root, 'gallery', file)).href);
 const window = (url) => (url.endsWith('ram.html') ? { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5 } : { viewport: { width: 440, height: 900 }, deviceScaleFactor: 2.925 });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--allow-file-access-from-files'] }); // icons.svg via <use> från file://
 try {
   for (const [tema, suffix] of [['ljust', 'light'], ['mork', 'dark']]) for (const url of pages) {
     const page = await browser.newPage(window(url));
