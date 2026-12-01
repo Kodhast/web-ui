@@ -1133,6 +1133,18 @@ test('rad som går att radera: Radera i felfärgen sist bland radens knappar; sv
   assert.equal(await style('[data-skarmdump="SwipeToDelete_svept"] kh-swipe[tone="hide"] .kh-swipe__background', 'background-color'), await themeColor('--kh-primary-container'));
 });
 
+test('svepets ikon ritar biblioteket: papperskorg, arkiv med tone="hide", öga med icon="hide"; appens svg står i stället', async () => {
+  const mask = (selector) => page.evaluate((selector) => getComputedStyle(document.querySelector(selector), '::before').getPropertyValue('mask-image'), selector);
+  const root = (name) => page.evaluate((name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim(), name);
+  const bg = '[data-skarmdump="SwipeToDelete_svept"] kh-swipe';
+  assert.equal(await mask(`${bg}[label="Radera"] .kh-swipe__background`), await root('--kh-mask-swipe-delete'));
+  assert.equal(await mask(`${bg}[label="Dölj"] .kh-swipe__background`), await root('--kh-mask-swipe-hide'));
+  assert.equal(await mask(`${bg}[label="Arkivera"] .kh-swipe__background`), await root('--kh-mask-swipe-archive'));
+  assert.equal(await style(`${bg}[label="Radera"] .kh-swipe__background`, 'content', '::before'), '""');
+  assert.equal(await style(`${bg}[label="Radera"] .kh-swipe__background`, 'inline-size', '::before'), `${tokens.iconSize.standard}px`);
+  assert.equal(await style('#rorelse-svep .kh-swipe__background', 'content', '::before'), 'none', 'appens svg och ingen ikon till');
+});
+
 test('raderbar rad i en utfälld rad: stängd på den tonade ytan, öppen på kortets yta, indragen', async () => {
   const rows = '[data-skarmdump="Foldout_inre"] kh-swipe.kh-swipe--in-foldout';
   const [closed, open] = await page.evaluate((rows) => {
