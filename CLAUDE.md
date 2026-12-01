@@ -12,7 +12,7 @@ Ett nej mjukas inte upp.
 
 **Plan före kod bara för större ändringar:** nytt beteende, flera lager eller ett vägval → plan i ett
 issue och Mats ok ("kör" eller `plan-godkänd`). Små fixar och dokument går direkt till PR med raden
-`Liten ändring: <varför>`. Osäker → större. Skill `android:arbetsregler` är enda källan.
+`Liten ändring: <varför>`, och tråden mergar när CI är grön. Osäker → större. Skill `android:arbetsregler` är enda källan.
 
 **Webbläsare och användare:** skill `android:webb` (bara Chrome, ingen hänsyn till skärmläsare).
 
@@ -42,7 +42,8 @@ galleri, prov, commits eller issues. Galleriets data är påhittad.
    variabel, patch = rättelse.
 8. **CI-budget:** ett jobb (`ci.yml`), en PR kostar högst ett par Actions-minuter. Skärmdumparna tas lokalt
    och checkas in; de jämförs inte i CI.
-9. **En PR i taget**, mot `main`. Mats mergar om inget annat sagts.
+9. **En PR i taget**, mot `main`. Nästa påbörjas först när den förra är mergad. Tråden mergar själv när CI är
+   grön (skill `android:arbetsregler`).
 
 ## Språk
 
