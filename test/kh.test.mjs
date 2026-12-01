@@ -18,7 +18,7 @@ const bareGallery = pathToFileURL(join(root, 'gallery', 'utan-kh-js.html')).href
 const bare = {};
 
 before(async () => {
-  browser = await chromium.launch();
+  browser = await chromium.launch({ args: ['--allow-file-access-from-files'] }); // icons.svg via <use> från file://
   page = await browser.newPage({ viewport: { width: 440, height: 900 } });
   await page.goto(`${gallery}?tema=ljust`);
   bare.page = await browser.newPage({ viewport: { width: 440, height: 900 } });
@@ -1379,4 +1379,25 @@ test('sidhuvud med kh.js: ren CSS-vägen rör det inte – inga animeringar, kh.
   }
   assert.equal(await styleIn(page, '#title', 'font-size'), '26px');
   assert.equal(await styleIn(page, '#title', 'translate'), 'none');
+});
+
+test('ikoner: varje symbol i icons.svg visas i galleriet, ritas och tar textens färg', async () => {
+  const sprite = readFileSync(join(root, 'icons.svg'), 'utf8');
+  const ids = [...sprite.matchAll(/<symbol id="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(ids.length > 0);
+  assert.equal(new Set(ids).size, ids.length, 'id:n i icons.svg är unika');
+  assert.deepEqual([...sprite.matchAll(/(?:fill|stroke)="([^"]+)"/g)].map((m) => m[1]).filter((c) => c !== 'none' && c !== 'currentColor'), [], 'inga färger i icons.svg');
+  const shown = await page.$$eval('[data-skarmdump="Webb_ikoner"] use', (uses) => uses.map((u) => u.getAttribute('href').split('#')[1]));
+  assert.deepEqual(shown, ids);
+  const drawn = await page.$$eval('[data-skarmdump="Webb_ikoner"] .ikon', (cells) => cells.map((cell) => {
+    const svg = cell.querySelector('svg');
+    const box = svg.querySelector('use').getBBox();
+    return { id: cell.textContent, size: [svg.getBoundingClientRect().width, svg.getBoundingClientRect().height], drawn: box.width > 0 || box.height > 0 };
+  }));
+  for (const { id, size, drawn: ok } of drawn) {
+    assert.ok(ok, `${id} ritas`);
+    assert.deepEqual(size, [24, 24], `${id} 24 × 24 med kh-icon`);
+  }
+  // Strecket ligger i symbolens skugga och syns inte i getComputedStyle; färgen är currentColor i varje symbol.
+  assert.equal((sprite.match(/stroke="currentColor"/g) ?? []).length, ids.length, 'varje symbol stryks i textens färg');
 });

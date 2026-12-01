@@ -45,6 +45,17 @@ appen: `await assertSinglePrimaryAction(page)` fäller provet om mer än en fyll
 `kh-btn--destructive`) eller flikradens huvudknapp syns samtidigt i samma fönster (sidan, en öppen dialog eller popover
 räknas för sig), som `assertSinglePrimaryAction()` i android-ui:s `ui-testing`.
 
+**Ikonerna:** `icons.svg` (`@kodhast/web-ui/icons.svg`) är android-ui:s ikoner, samma Lucide-uppsättning som Android-apparna
+(`R.drawable.ic_<namn>`), som en sprite med en `<symbol>` per ikon; id:t är android-ui:s namn med `-` i stället för `_`
+(`arrow-back`, `star-filled`). Lägg filen bredvid de andra och peka på en symbol – den tar textens färg och `kh-icon`:s storlek:
+
+```html
+<svg class="kh-icon" aria-hidden="true"><use href="/vendor/web-ui/icons.svg#check"/></svg>
+```
+
+Filen måste komma från samma ursprung som sidan (Chrome hämtar inte `<use>` från en annan värd eller från `file://`).
+Alla ikoner med namn: galleriets `Webb_ikoner`. En ikon som bara hör till en apps domän stannar i appen.
+
 ## Appen sätter
 
 Sätt variablerna på `:root` (textstilarnas standardvärden räknas ut där). Färgerna har inga
@@ -111,6 +122,7 @@ Varje del finns i galleriet med skärmdump ljust och mörkt och ett beteendeprov
 | `kh-snackbar-host` + `kh-snackbar` med `__text`, `__action` | `AppSnackbarHost` | står ovanför `kh-toolbar--fixed` när sidan har en |
 | `kh-empty` med `__message`, `__tile`, `__texts`, `__title`, `__text`, `__actions`, `__note` | `EmptyState` | `--error`, `--compact`, `--fullscreen` |
 | `kh-avatar` med `__circle` | `AccountAvatar` | `--online` och `--offline` (inloggad: grön plupp i samma gröna i alla appar, `--kh-color-online-light`/`-dark` ur tokens.json, efter appens `color-scheme`, eller grå ihålig ring i `--kh-outline` utan anslutning; utloggad ingen av dem), klickbar som `button` |
+| `icons.svg` med `<use href="…#<namn>">` i en `svg.kh-icon` | `R.drawable.ic_*`, `IconCatalog` | 71 ikoner ur Lucide, streck i textens färg; `star-filled` fylld |
 | `kh-text-*`, `kh-icon`, `kh-icon--*`, `kh-app`, `kh-inactive` | `AppTypography`, `IconSize`, `INACTIVE_ALPHA` | – |
 | `kh-menu` med `__item` (`<div popover>`) | `AppMenuPopup` | `__item--destructive`, ikon som `svg`. En knapp med `popovertarget` öppnar den förankrad under sig, linjerad med högerkanten (ovanför när det inte ryms); `kh.js` förankrar vid trycket, sätter `aria-expanded` och stänger menyn vid ett val. En app som själv anropar `togglePopover()` (t.ex. en knapp i en länk, med `preventDefault`) får samma förankring. |
 | `kh-grid` | – (bara webben) | Kort i rutnät: en spalt under 600 (Material 3:s kompakta fönster), annars så många spalter om minst `--kh-grid-min` (300) som ryms |
@@ -192,6 +204,11 @@ Galleriet: öppna `gallery/index.html` i en webbläsare (`?tema=ljust` eller `?t
 **En ny version:** höj `version` i `package.json` och lägg en rad i versionshistoriken i PR:en; efter sammanslagningen
 taggas `main` med `v<version>`: Actions → Tagga → Run workflow på `main` (`tagga.yml`, bara för hand).
 
+**Nya ikoner i android-ui:** kopiera `icons.svg` från android-ui:s `main` oförändrad, lägg nya namn i galleriets
+`Webb_ikoner` (provet kräver samma ordning som i filen), kör `npm run skarmdumpar` och höj versionen.
+
+Galleriets ikonsida behöver en webbserver eller Chrome med `--allow-file-access-from-files` (prov och skärmdumpar startar Chromium så).
+
 **Nya tal i android-ui:** kopiera `tokens.json` från android-ui:s `main`, kör `npm run tokens` och
 `npm run skarmdumpar`, och höj versionen.
 
@@ -199,6 +216,7 @@ taggas `main` med `v<version>`: Actions → Tagga → Run workflow på `main` (`
 
 | Version | Ändring |
 |---|---|
+| 3.5.0 | Ikonerna (android-ui #134, del 1, som android-ui 5.3.0): `icons.svg`, android-ui:s 71 Lucide-ikoner som sprite för `<use>` i `kh-icon`, kopierad oförändrad från android-ui; i `files` och `exports`. Galleriets ikonsida och skärmdumpen `Webb_ikoner`; provet håller sidan lika med filen och att varje ikon ritas i 24 × 24 utan egen färg |
 | 3.4.0 | Utfälld rad i utfälld rad (Husjakt #543, variant A, som android-ui 5.2.0): `kh-swipe--in-foldout` – en raderbar rad i en utfälld `kh-foldout` ligger stängd platt på den tonade ytan och öppen på kortets yta, indragen; en vanlig rad i den (en länk) är alltid platt. Rättat: `kh-btn--destructive-text` lyftes av `kh-depth` som en tonad knapp; nu bara krympning vid tryck, som `AppButton` (gällde alla webbappar med djup). Provet för tidsväljarens snärt var instabilt: det läste värdet mitt i glidningen och väntade på fel hjul; nu väntar det tills hjulen står still. Ny skärmdump: `Foldout_inre` |
 | 3.3.0 | `kh-time-picker`: hjulen går att dra med musen på datorn, med snärt som med fingret (högst 30 tal); ett klick väljer talet som förut. Ny modifierare `kh-time-picker__wheel--dragging` (snäppet av medan musen drar), muspekaren grab (Kodhast/web-ui#33) |
 | 3.2.1 | Rättelse i `kh-frame`: ramens marginal stannar i `body` (`display: flow-root`), så att en app med `min-height: 100dvh` på `body` inte får en sida som rullar 32 px på bred skärm (hittat i Tidrapporten#82) |
