@@ -1668,3 +1668,132 @@ test('röstknappen: ett val med okänt data-vote gör ingenting', async () => {
   assert.deepEqual(await page.evaluate(() => window.votes), []);
   await page.keyboard.press('Escape');
 });
+
+/* ---------- Kontomenyn (AccountMenuAvatar) ---------- */
+
+const accountMenu = async (attributes) => {
+  await mount(`<kh-account-menu ${attributes}></kh-account-menu>`);
+  return page.evaluate(() => {
+    const menu = document.querySelector('#prov .kh-menu');
+    return {
+      avatar: document.querySelector('#prov kh-account-menu > .kh-avatar').className,
+      letters: document.querySelector('#prov kh-account-menu > .kh-avatar .kh-avatar__circle').textContent,
+      items: [...menu.children].map((child) => (child.matches('hr') ? '—' : child.matches('.kh-row') ? 'konto' : child.querySelector('.kh-menu__text').firstChild.textContent)),
+      supporting: [...menu.querySelectorAll('.kh-menu__supporting')].map((s) => s.textContent),
+      chevrons: menu.querySelectorAll('.kh-chevron').length
+    };
+  });
+};
+
+test('kontomenyn: inloggad i android-ui:s ordning, två initialer, pil på raderna som öppnar en vy', async () => {
+  const m = await accountMenu('app="Husjakt" name="Anna Berg" email="anna@example.com" online="true" settings-href="#i" about-href="#o"');
+  assert.deepEqual(m.items, ['konto', '—', 'Inställningar', 'Om Husjakt', '—', 'Logga ut']);
+  assert.equal(m.letters, 'AB');
+  assert.match(m.avatar, /kh-avatar--online/);
+  assert.equal(m.chevrons, 2);
+});
+
+test('kontomenyn: galleriet efter Inställningar, appens egna rader före Om, ny version under Om', async () => {
+  const m = await accountMenu(`app="Husjakt" name="Anna" gallery-href="#g" update="0.20.0" extra='[{"label":"Status","href":"#s","icon":"x.svg#refresh"}]'`);
+  assert.deepEqual(m.items, ['konto', '—', 'Inställningar', 'Komponentgalleri', 'Status', 'Om Husjakt', '—', 'Logga ut']);
+  assert.deepEqual(m.supporting, ['Ny version 0.20.0 finns']);
+  assert.equal(m.letters, 'A');
+});
+
+test('kontomenyn: utloggad personikonen utan plupp, Logga in bara när appen har en, med undertext', async () => {
+  let m = await accountMenu('app="Fonder" online="true" sign-in-href="#in" sign-in-note="För säkerhetskopia på Drive"');
+  assert.deepEqual(m.items, ['Inställningar', 'Om Fonder', '—', 'Logga in med Google']);
+  assert.deepEqual(m.supporting, ['För säkerhetskopia på Drive']);
+  assert.doesNotMatch(m.avatar, /--online|--offline/);
+  assert.equal(m.letters, '');
+  m = await accountMenu('app="Dagboken"');
+  assert.deepEqual(m.items, ['Inställningar', 'Om Dagboken']);
+});
+
+test('kontomenyn: utan anslutning den grå ringen', async () => {
+  const m = await accountMenu('app="Dagboken" email="anna@example.com" online="false"');
+  assert.match(m.avatar, /kh-avatar--offline/);
+  assert.equal(m.letters, 'A');
+});
+
+test('kontomenyn: öppnas under avataren; ett val utan href meddelar kh-account och stänger menyn', async () => {
+  await mount('<kh-account-menu app="Flyttlistan" name="Anna Berg"></kh-account-menu>');
+  const result = await page.evaluate(async () => {
+    const host = document.querySelector('#prov kh-account-menu');
+    const actions = [];
+    host.addEventListener('kh-account', (e) => actions.push(e.detail.action));
+    host.querySelector('.kh-avatar').click();
+    const menu = host.querySelector('.kh-menu');
+    const open = menu.matches(':popover-open');
+    const below = menu.getBoundingClientRect().top >= host.querySelector('.kh-avatar').getBoundingClientRect().bottom - 1;
+    [...menu.querySelectorAll('.kh-menu__item')].find((i) => i.textContent.includes('Inställningar')).click();
+    return { open, below, actions, closed: !menu.matches(':popover-open') };
+  });
+  assert.deepEqual(result, { open: true, below: true, actions: ['settings'], closed: true });
+});
+
+test('kontomenyn: Logga ut frågar "Logga ut?" först; Avbryt gör ingenting, Logga ut meddelar sign-out', async () => {
+  await mount('<kh-account-menu app="Flyttlistan" name="Anna Berg"></kh-account-menu>');
+  const result = await page.evaluate(() => {
+    const host = document.querySelector('#prov kh-account-menu');
+    const actions = [];
+    host.addEventListener('kh-account', (e) => actions.push(e.detail.action));
+    const signOut = () => [...host.querySelectorAll('.kh-menu__item')].find((i) => i.textContent.includes('Logga ut')).click();
+    signOut();
+    const dialog = document.querySelector('dialog.kh-dialog:modal');
+    const text = dialog.querySelector('.kh-dialog__text').textContent;
+    const title = dialog.querySelector('.kh-dialog__title').textContent;
+    dialog.querySelector('.kh-btn--text').click();
+    const afterCancel = [...actions];
+    signOut();
+    document.querySelector('dialog.kh-dialog:modal .kh-btn--primary').click();
+    return { title, text, afterCancel, actions, left: document.querySelectorAll('dialog.kh-dialog:modal').length };
+  });
+  assert.equal(result.title, 'Logga ut?');
+  assert.equal(result.text, 'Det du sparat i Flyttlistan finns kvar i ditt konto och kommer tillbaka när du loggar in igen.');
+  assert.deepEqual(result.afterCancel, []);
+  assert.deepEqual(result.actions, ['sign-out']);
+  assert.equal(result.left, 0);
+});
+
+test('kontomenyn: frågar version-url, och en nyare version ger raden, pricken i sidhuvudet och kh-update en gång', async () => {
+  let asked = 0;
+  await page.route('https://prov.example/version.json', (route) => {
+    asked++;
+    route.fulfill({ contentType: 'application/json', body: JSON.stringify({ version: '1.10.0' }) });
+  });
+  await mount(`<kh-header><span class="kh-header__name">Prov</span><span class="kh-header__version">1.9.2</span>
+    <div class="kh-header__trailing"><kh-account-menu app="Prov" name="Anna" version="1.9.2" version-url="https://prov.example/version.json"></kh-account-menu></div>
+    <h1 class="kh-header__title"><span>Idag</span></h1></kh-header>`);
+  await page.waitForFunction(() => document.querySelector('#prov kh-account-menu')?.getAttribute('update') === '1.10.0');
+  const result = await page.evaluate(async () => {
+    const events = [];
+    document.addEventListener('kh-update', (e) => events.push(e.detail.version));
+    // En ny meny på samma sida (som efter ett vybyte) frågar inte igen inom timmen och meddelar inte igen.
+    const again = document.createElement('kh-account-menu');
+    again.setAttribute('app', 'Prov');
+    again.setAttribute('version', '1.9.2');
+    again.setAttribute('version-url', 'https://prov.example/version.json');
+    document.querySelector('#prov').append(again);
+    await new Promise((done) => setTimeout(done, 100));
+    return {
+      dot: document.querySelector('#prov .kh-header__version').hasAttribute('data-update'),
+      again: again.getAttribute('update'),
+      events
+    };
+  });
+  await page.unroute('https://prov.example/version.json');
+  assert.deepEqual(result, { dot: true, again: '1.10.0', events: [] });
+  assert.equal(asked, 1);
+});
+
+test('kontomenyn: samma eller äldre version, eller fel från adressen, ger ingen ny version', async () => {
+  for (const [body, status] of [[{ version: '2.0.0' }, 200], [{ version: '1.99.9' }, 200], [{}, 500]]) {
+    const url = `https://prov.example/v${Math.random()}.json`;
+    await page.route(url, (route) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) }));
+    await mount(`<kh-account-menu app="Prov" version="2.0.0" version-url="${url}"></kh-account-menu>`);
+    await page.waitForTimeout(100);
+    assert.equal(await page.evaluate(() => document.querySelector('#prov kh-account-menu').hasAttribute('update')), false);
+    await page.unroute(url);
+  }
+});

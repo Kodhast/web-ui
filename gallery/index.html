@@ -537,6 +537,34 @@
   </div>
 </section>
 
+<section class="galleri-del">
+  <h2 class="kh-text-caption">Kontomenyn inloggad · AccountMenu_inloggad</h2>
+  <div class="ram ram--konto" data-skarmdump="AccountMenu_inloggad" data-klick="kh-account-menu > .kh-avatar">
+    <kh-account-menu app="ReseApoteket" name="Anna Berg" email="anna.berg@example.com" online="true" settings-href="#" about-href="#"></kh-account-menu>
+  </div>
+</section>
+
+<section class="galleri-del">
+  <h2 class="kh-text-caption">Kontomenyn med ny version · AccountMenu_ny_version</h2>
+  <div class="ram ram--konto" data-skarmdump="AccountMenu_ny_version" data-klick="kh-account-menu > .kh-avatar">
+    <kh-account-menu app="ReseApoteket" name="Anna Berg" email="anna.berg@example.com" online="true" settings-href="#" about-href="#" update="0.19.0"></kh-account-menu>
+  </div>
+</section>
+
+<section class="galleri-del">
+  <h2 class="kh-text-caption">Kontomenyn utloggad · AccountMenuAvatar_utloggad</h2>
+  <div class="ram ram--konto" data-skarmdump="AccountMenuAvatar_utloggad" data-klick="kh-account-menu > .kh-avatar">
+    <kh-account-menu app="Fonder" online="true" settings-href="#" about-href="#" sign-in-href="#" sign-in-note="För säkerhetskopia på Drive"></kh-account-menu>
+  </div>
+</section>
+
+<section class="galleri-del">
+  <h2 class="kh-text-caption">Kontomenyn i debug med appens rad (bara undantag)</h2>
+  <div class="ram ram--konto" data-klick="kh-account-menu > .kh-avatar">
+    <kh-account-menu app="Husjakt" name="Anna Berg" email="anna.berg@example.com" online="false" settings-href="#" about-href="#" gallery-href="#" extra='[{"label":"Status","href":"#","icon":"../icons.svg#refresh"}]'></kh-account-menu>
+  </div>
+</section>
+
 <!-- Dialog, sheet, meddelanden -->
 <section class="galleri-del">
   <h2 class="kh-text-caption">Meddelanderad · NoticeBanner_lagen</h2>
@@ -748,6 +776,23 @@
         <span class="kh-header__name">Dagboken</span>
         <span class="kh-header__version">4.19.1</span>
         <div class="kh-header__trailing"><button class="kh-avatar kh-avatar--online" type="button" aria-label="Konto"><span class="kh-avatar__circle">AB</span></button></div>
+        <h1 class="kh-header__title"><kh-dots></kh-dots><span>Idag</span></h1>
+        <p class="kh-header__subtitle">God kväll, Anna</p>
+      </kh-header>
+      <div class="ark"><div class="kh-card"><div class="prov"><span class="kh-text-item-title">Morgonmedicin</span><span class="kh-text-item-subtitle">Levaxin 50 µg</span></div></div></div>
+      <div class="fyll"></div>
+    </div>
+  </div>
+</section>
+<section class="galleri-del">
+  <h2 class="kh-text-caption">Sidhuvud med ny version · AppHeader_ny_version</h2>
+  <div class="ram ram--skarm kh-depth" data-skarmdump="AppHeader_ny_version" data-rull="0">
+    <div class="rullar">
+      <kh-header>
+        <svg class="kh-header__icon"><use href="#i-box"/></svg>
+        <span class="kh-header__name">Dagboken</span>
+        <span class="kh-header__version" data-update>4.19.1</span>
+        <div class="kh-header__trailing"><kh-account-menu app="Dagboken" name="Anna Berg" email="anna.berg@example.com" online="true" settings-href="#" about-href="#" update="4.20.0"></kh-account-menu></div>
         <h1 class="kh-header__title"><kh-dots></kh-dots><span>Idag</span></h1>
         <p class="kh-header__subtitle">God kväll, Anna</p>
       </kh-header>
