@@ -101,7 +101,8 @@ Varje del finns i galleriet med skärmdump ljust och mörkt och ett beteendeprov
 
 | Klass | android-ui | Lägen |
 |---|---|---|
-| `kh-card` | `AppCard` | `--tone` (+ en tonklass), klickbar som `a`/`button` eller `--clickable` |
+| `kh-card` | `AppCard` | `--tone` (+ en tonklass), klickbar som `a`/`button` eller `--clickable`; rader, svep och utfällningar i kortet får `--kh-radius-row` = kortets radie minus `--kh-card-padding` (samma centrum, `InsideCard`) |
+| `kh-cards` | ramarnas avstånd mellan kort | kort under varandra med 16 emellan (D-1) |
 | `kh-row` med `__leading`, `__text`, `__title`, `__subtitle`, `__trailing`, `__highlight` | `ItemRow` | `--tinted`, `--done`, `--inactive`, `--accent` (`style="--kh-accent: …"`), klickbar som `a`/`button` eller `--clickable` |
 | `<input type="checkbox" class="kh-check">` | `MorphingCheck` | 40 stort; ringen fjädrar till en fylld kaka med bock. Med `kh-depth` skugga, skimmer och nedtryckt krympning. |
 | `<label class="kh-row kh-check-row">` med `kh-check` i `__leading` | `CheckRow` | Hela raden kryssar; ikryssad är den klar (överstruken) och tonad. `--plain` behåller raden (kryss = ta med). Egen öppna-yta: krysset med `aria-label` i en vanlig `kh-row`. |
@@ -223,6 +224,7 @@ Galleriets ikonsida behöver en webbserver eller Chrome med `--allow-file-access
 
 | Version | Ändring |
 |---|---|
+| 3.13.0 | Kort lika i alla appar (android-ui #145): `kh-cards` ställer kort under varandra med 16 emellan (D-1); i `kh-card` blir `--kh-radius-row` kortets radie minus kortets luft (22 − 12 = 10), så att rader, `kh-foldout` och `kh-swipe` i ett kort delar centrum med kortet; utanför kort som förut. `tokens.json` från android-ui 5.7.0 (`--kh-radius-tile`). Ny skärmdump `Kort_stapel`; omtagna där rader står i kort |
 | 3.12.0 | FAB-menyn i flikraden (Kodhast/android-ui#144, `ActionMenuStyle.Fab`): `kh-toolbar--fab-menu` gör huvudknappens `kh-menu` till kapslar i primärfärgen ovanför knappen, slöja (78 % av sidans bakgrund) och krysset `kh-menu__close`; rullgardinen oförändrad utan klassen. Valfri ikon i meddelandet: `kh-snackbar__icon` (24, `--kh-inverse-primary`). D-3-provet räknar en öppen FAB-meny som eget fönster med krysset som primär handling. Nya skärmdumpar `AppFloatingToolbar_fabmeny`, `_fabmeny_tertiary`, `_fabmeny_djup`, `_fabmeny_rtl`, `Webb_meddelande_ikon`; övriga oförändrade |
 | 3.11.0 | Rörelsen som i Android (android-ui #142): `kh-menu` tonar in och växer från 0,9 ut från knappen och tonar bara bort (`AppMenu`); skärmbyten med `document.startViewTransition({ update, types: ['kh-forward'] })` (eller `kh-back`) glider en fjärdedel och tonas som `AppTransitions`. Ny variabel `--kh-motion-emphasized`. Inga skärmdumpar ändrade |
 | 3.10.0 | `<kh-account-menu>` för kodhast.com (android-ui #142): `sign-out-text` (egen text i frågan "Logga ut?", där utloggningen gäller alla webbappar med samma inloggning) och `no-settings`/`no-about` (utan raden Inställningar/Om) |
