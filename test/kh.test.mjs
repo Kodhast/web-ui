@@ -77,7 +77,7 @@ const wheelsStill = () =>
   }, null, { polling: 50 });
 /** Väntar tills menyernas rörelse (tona in och växa, tona bort) är klar, så att mått och tryck inte träffar en meny på väg. */
 const menusSettled = () => page.evaluate(() => Promise.all(document.getAnimations()
-  .filter((a) => a.effect?.target?.classList?.contains('kh-menu'))
+  .filter((a) => a.effect?.target?.closest?.('.kh-menu'))
   .map((a) => a.finished.catch(() => {}))));
 const box = async (selector) => {
   await menusSettled();
@@ -456,6 +456,19 @@ test('meddelande: omvänd yta, radens hörn, åtgärden i omvänd primärfärg, 
   assert.notEqual(await style('#a', 'box-shadow'), 'none');
 });
 
+test('meddelande: valfri ikon först, 24 i omvänd primärfärg; utan ikon oförändrat', async () => {
+  await mount(`<div class="kh-snackbar" id="a"><span class="kh-snackbar__text" id="at">Sparat</span></div>
+    <div class="kh-snackbar" id="b"><svg class="kh-snackbar__icon" id="bi"><use href="#i-clock"/></svg><span class="kh-snackbar__text" id="bt">Sparat</span></div>`);
+  const icon = await box('#bi');
+  assert.deepEqual([icon.width, icon.height], [24, 24]);
+  assert.equal(await style('#bi', 'fill'), await themeColor('--kh-inverse-primary'));
+  const b = await box('#b');
+  assert.equal(icon.x - b.x, 16, 'ikonen först, med meddelandets luft');
+  assert.equal((await box('#bt')).x - icon.right, 8, 'Spacing.s till texten');
+  assert.equal((await box('#a')).height, b.height, 'samma höjd med och utan ikon');
+  assert.equal((await box('#at')).x - (await box('#a')).x, 16, 'utan ikon börjar texten som förut');
+});
+
 test('meddelande: står ovanför en fast flikrad, annars nere vid kanten', async () => {
   await mount('<div class="kh-snackbar-host" id="h"><div class="kh-snackbar"><span class="kh-snackbar__text">Sparat</span></div></div>');
   const bottom = async () => page.evaluate(() => innerHeight - document.querySelector('#h .kh-snackbar').getBoundingClientRect().bottom);
@@ -823,6 +836,92 @@ test('flikrad: huvudknappen öppnar menyn ovanför sig, och ett val stänger den
   await page.click('#val');
   assert.equal(await page.evaluate(() => document.getElementById('m').matches(':popover-open')), false);
   await page.waitForFunction(() => document.getElementById('plus').getAttribute('aria-expanded') === 'false');
+});
+
+const FAB_TOOLBAR = (extra = '') => `<div style="block-size: 600px"></div>
+  <kh-toolbar class="kh-toolbar--fab-menu ${extra}" id="ft">
+    <div class="kh-toolbar__tabs"><button class="kh-toolbar__tab" aria-selected="true"><svg></svg><span class="kh-toolbar__label">Idag</span></button></div>
+    <button class="kh-toolbar__action" id="fab" popovertarget="fm" aria-label="Logga"><svg><use href="#i-add"/></svg></button>
+  </kh-toolbar>
+  <div class="kh-menu" id="fm" popover>
+    <button class="kh-menu__item" id="f1"><svg><use href="#i-person"/></svg>Mående</button>
+    <button class="kh-menu__item" id="f2">Sjukdom utan ikon och med ett mycket långt namn som inte får plats på skärmen</button>
+  </div>`;
+const fabOpen = () => page.evaluate(() => document.getElementById('fm').matches(':popover-open'));
+
+test('FAB-meny: kapslar i primary ovanför knappen, linjerade med dess ytterkant, krysset där knappen står och slöjan över allt', async () => {
+  await mount(FAB_TOOLBAR());
+  const fab = await box('#fab');
+  await page.click('#fab');
+  assert.equal(await fabOpen(), true);
+  await page.waitForFunction(() => document.getElementById('fab').getAttribute('aria-expanded') === 'true');
+  const menu = await box('#fm');
+  assert.deepEqual([menu.x, menu.y, menu.width, menu.height], [0, 0, 440, 900], 'slöjan täcker fönstret');
+  assert.equal(await style('#fm', 'background-color'), await page.evaluate(() => {
+    const probe = document.createElement('i');
+    probe.style.color = 'color-mix(in srgb, var(--kh-background) 78%, transparent)';
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }), 'sidans bakgrund, 78 %');
+  const [f1, f2] = [await box('#f1'), await box('#f2')];
+  assert.equal(f1.height, 56);
+  assert.equal(f2.height, 56);
+  assert.equal(await style('#f1', 'border-radius'), '9999px', 'kapsel');
+  assert.equal(await style('#f1', 'background-color'), await themeColor('--kh-primary'));
+  assert.equal(await style('#f1', 'color'), await themeColor('--kh-on-primary'));
+  assert.equal(await style('#f1', 'font-weight'), await page.evaluate(() => { const p = document.createElement('i'); p.style.font = 'var(--kh-type-button)'; document.body.append(p); const w = getComputedStyle(p).fontWeight; p.remove(); return w; }), 'knapptypsnittet');
+  assert.equal(f1.right, fab.right, 'högerjusterade mot knappen');
+  assert.equal(f2.right, fab.right);
+  assert.equal(f2.y - f1.bottom, 8, 'Spacing.s mellan valen');
+  assert.equal(fab.y - f2.bottom, 8, 'Spacing.s ovanför knappen');
+  assert.equal(f2.x, 16, 'ett långt namn kapas vid sidans luft');
+  assert.ok(await page.evaluate(() => { const e = document.getElementById('f2'); return e.scrollWidth > e.clientWidth; }), 'kapat');
+  const icon = await box('#f1 svg');
+  assert.deepEqual([icon.width, icon.height], [tokens.iconSize.row, tokens.iconSize.row], 'radens ikonstorlek');
+  assert.equal(icon.x - f1.x, 16);
+  assert.equal(icon.y - f1.y, (56 - tokens.iconSize.row) / 2, 'ikonen mitt i kapseln');
+  const close = await box('#fm .kh-menu__close');
+  assert.deepEqual([close.x, close.y, close.width, close.height], [fab.x, fab.y, fab.width, fab.height], 'krysset där knappen står');
+  assert.equal(await page.getAttribute('#fm .kh-menu__close', 'aria-label'), 'Stäng');
+  assert.equal(await style('#fm .kh-menu__close', 'background-color'), await themeColor('--kh-secondary'), 'i huvudknappens färg');
+  await page.waitForTimeout(300);
+  assert.equal(await style('#fm .kh-menu__close > svg', 'rotate'), '45deg', 'plusset vridet till ett kryss');
+  await page.click('#f1');
+  assert.equal(await fabOpen(), false, 'ett val stänger');
+  await page.waitForFunction(() => document.getElementById('fab').getAttribute('aria-expanded') === 'false');
+});
+
+test('FAB-meny: krysset, ett tryck på slöjan och Esc stänger; valen växer fram från 0,8 och tonar in', async () => {
+  await mount(FAB_TOOLBAR('kh-toolbar--tertiary'));
+  await page.click('#fab');
+  const opening = await page.evaluate(() => document.getElementById('f1').getAnimations()
+    .map((a) => ({ prop: a.transitionProperty, from: a.effect.getKeyframes()[0] })));
+  assert.equal(opening.find((t) => t.prop === 'scale')?.from.scale, '0.8', 'växer från 0,8');
+  assert.equal(opening.find((t) => t.prop === 'opacity')?.from.opacity, '0', 'tonar in');
+  assert.equal(await style('#fm .kh-menu__close', 'background-color'), await themeColor('--kh-tertiary'), 'krysset följer ActionColor');
+  await page.click('#fm .kh-menu__close');
+  assert.equal(await fabOpen(), false, 'krysset');
+  await page.click('#fab');
+  await page.mouse.click(40, 40);
+  assert.equal(await fabOpen(), false, 'tryck på slöjan');
+  await page.click('#fab');
+  await page.keyboard.press('Escape');
+  assert.equal(await fabOpen(), false, 'Esc');
+});
+
+test('FAB-meny: i RTL linjerar valen med knappens vänsterkant; utan klassen är menyn rullgardinen', async () => {
+  await mount(`<div dir="rtl">${FAB_TOOLBAR()}</div>`);
+  const fab = await box('#fab');
+  await page.click('#fab');
+  assert.equal((await box('#f1')).x, fab.x);
+  await page.keyboard.press('Escape');
+  await mount(FAB_TOOLBAR().replace('kh-toolbar--fab-menu', ''));
+  await page.click('#fab');
+  assert.equal(await page.evaluate(() => document.getElementById('fm').className), 'kh-menu kh-menu--above', 'rullgardinen som förut');
+  assert.equal(await page.evaluate(() => document.querySelector('#fm .kh-menu__close')), null);
+  await page.keyboard.press('Escape');
 });
 
 test('meny: tonar in och växer från 0,9 ut från knappen, och tonar bara bort när den stängs (AppMenu)', async () => {

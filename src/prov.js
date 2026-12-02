@@ -6,7 +6,8 @@
 //
 // Primär = fylld knapp (kh-btn--primary, kh-btn--destructive) eller huvudknappen i flikraden
 // (kh-toolbar__action, FAB:en). En öppen dialog, ett ark eller en meny (popover) är ett eget fönster och
-// räknas för sig; sidan bakom räknas inte ihop med det.
+// räknas för sig; sidan bakom räknas inte ihop med det. En öppen FAB-meny är ett sådant fönster, med krysset
+// (kh-menu__close, en kh-toolbar__action) som dess primära handling; kapslarna är val, inte fyllda knappar.
 
 /** Väljaren för det som räknas som vyns primära handling. */
 export const PRIMARY_ACTION = '.kh-btn--primary, .kh-btn--destructive, .kh-toolbar__action';

@@ -727,6 +727,19 @@
 </section>
 
 <section class="galleri-del">
+  <h2 class="kh-text-caption">Meddelande med ikon · Webb_meddelande_ikon</h2>
+  <p class="kh-text-caption">Bara webben: valfri ikon först (VeckansMats timrar i Laga-läget). Utan ikon som förut.</p>
+  <div class="ram" data-skarmdump="Webb_meddelande_ikon">
+    <div class="kh-snackbar-host">
+      <div class="kh-snackbar" role="status"><svg class="kh-snackbar__icon" aria-hidden="true"><use href="#i-clock"/></svg><span class="kh-snackbar__text">Pastan · 4:32 kvar</span><button class="kh-snackbar__action" type="button">Stoppa</button></div>
+    </div>
+    <div class="kh-snackbar-host">
+      <div class="kh-snackbar" role="status"><svg class="kh-snackbar__icon" aria-hidden="true"><use href="#i-clock"/></svg><span class="kh-snackbar__text">Ugnen · 12:05 kvar</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="galleri-del">
   <h2 class="kh-text-caption">Topprad · AppTopBar_tillbakapil</h2>
   <div class="ram" data-skarmdump="AppTopBar_tillbakapil">
     <header class="kh-topbar"><button class="kh-icon-btn kh-icon-btn--tonal" type="button" aria-label="Tillbaka"><svg><use href="#i-arrow-back"/></svg></button><h1 class="kh-topbar__title"><span>Standard</span></h1></header>
@@ -955,6 +968,68 @@
       <button class="kh-menu__item" type="button">Registrera sälj</button>
       <button class="kh-menu__item" type="button">Importera innehav</button>
       <button class="kh-menu__item" type="button">Importera ordrar</button>
+    </div>
+  </div>
+</section>
+
+<section class="galleri-del">
+  <h2 class="kh-text-caption">FAB-meny · AppFloatingToolbar_fabmeny</h2>
+  <div class="ram ram--fab" data-skarmdump="AppFloatingToolbar_fabmeny" data-klick=".kh-toolbar__action">
+    <p class="kh-text-body fab-text">Mående · Morgon · 7 av 10</p>
+    <kh-toolbar class="kh-toolbar--fab-menu kh-toolbar--tonal">
+      <div class="kh-toolbar__tabs"><button class="kh-toolbar__tab" type="button" aria-selected="true" aria-label="Idag"><svg><use href="#i-clock"/></svg><span class="kh-toolbar__label">Idag</span></button><button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Dagbok"><svg><use href="#i-calendar"/></svg><span class="kh-toolbar__label">Dagbok</span></button><button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Mediciner"><svg><use href="#i-box"/></svg><span class="kh-toolbar__label">Mediciner</span></button></div>
+      <button class="kh-toolbar__action" type="button" aria-label="Logga" popovertarget="meny-fabmeny"><svg><use href="#i-add"/></svg></button>
+    </kh-toolbar>
+    <div class="kh-menu" id="meny-fabmeny" popover>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-person"/></svg>Mående</button>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-clock"/></svg>Aktivitet</button>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg>Dos</button>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-calendar"/></svg>Händelse</button>
+      <button class="kh-menu__item" type="button">Sjukdom utan ikon och med ett långt namn som kapas i kanten</button>
+    </div>
+  </div>
+</section>
+
+<section class="galleri-del">
+  <h2 class="kh-text-caption">FAB-meny med huvudknappen i Tertiary · AppFloatingToolbar_fabmeny_tertiary</h2>
+  <div class="ram ram--fab" data-skarmdump="AppFloatingToolbar_fabmeny_tertiary" data-klick=".kh-toolbar__action">
+    <kh-toolbar class="kh-toolbar--fab-menu kh-toolbar--tertiary">
+      <div class="kh-toolbar__tabs"><button class="kh-toolbar__tab" type="button" aria-selected="true" aria-label="Resor"><svg><use href="#i-calendar"/></svg><span class="kh-toolbar__label">Resor</span></button><button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Personer"><svg><use href="#i-person"/></svg><span class="kh-toolbar__label">Personer</span></button><button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Recept"><svg><use href="#i-box"/></svg><span class="kh-toolbar__label">Recept</span></button></div>
+      <button class="kh-toolbar__action" type="button" aria-label="Lägg till" popovertarget="meny-fabmeny-tertiary"><svg><use href="#i-add"/></svg></button>
+    </kh-toolbar>
+    <div class="kh-menu" id="meny-fabmeny-tertiary" popover>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-calendar"/></svg>Ny resa</button>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-person"/></svg>Ny person</button>
+    </div>
+  </div>
+</section>
+
+<section class="galleri-del">
+  <h2 class="kh-text-caption">FAB-meny med djup · AppFloatingToolbar_fabmeny_djup</h2>
+  <div class="ram ram--fab kh-depth" data-skarmdump="AppFloatingToolbar_fabmeny_djup" data-klick=".kh-toolbar__action">
+    <kh-toolbar class="kh-toolbar--fab-menu">
+      <div class="kh-toolbar__tabs"><button class="kh-toolbar__tab" type="button" aria-selected="true" aria-label="Resor"><svg><use href="#i-box"/></svg><span class="kh-toolbar__label">Resor</span></button><button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Idag"><svg><use href="#i-clock"/></svg><span class="kh-toolbar__label">Idag</span></button><button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Lägg till"><svg><use href="#i-add"/></svg><span class="kh-toolbar__label">Lägg till</span></button></div>
+      <button class="kh-toolbar__action" type="button" aria-label="Logga" popovertarget="meny-fabmeny-djup"><svg><use href="#i-add"/></svg></button>
+    </kh-toolbar>
+    <div class="kh-menu" id="meny-fabmeny-djup" popover>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-person"/></svg>Mående</button>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg>Dos</button>
+    </div>
+  </div>
+</section>
+
+<section class="galleri-del">
+  <h2 class="kh-text-caption">FAB-meny i RTL · AppFloatingToolbar_fabmeny_rtl</h2>
+  <div class="ram ram--fab" dir="rtl" data-skarmdump="AppFloatingToolbar_fabmeny_rtl" data-klick=".kh-toolbar__action">
+    <kh-toolbar class="kh-toolbar--fab-menu kh-toolbar--tonal">
+      <div class="kh-toolbar__tabs"><button class="kh-toolbar__tab" type="button" aria-selected="true" aria-label="Översikt"><svg><use href="#i-clock"/></svg><span class="kh-toolbar__label">Översikt</span></button><button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Innehav"><svg><use href="#i-box"/></svg><span class="kh-toolbar__label">Innehav</span></button><button class="kh-toolbar__tab" type="button" aria-selected="false" aria-label="Beslut"><svg><use href="#i-check"/></svg><span class="kh-toolbar__label">Beslut</span></button></div>
+      <button class="kh-toolbar__action" type="button" aria-label="Lägg till" popovertarget="meny-fabmeny-rtl"><svg><use href="#i-add"/></svg></button>
+    </kh-toolbar>
+    <div class="kh-menu" id="meny-fabmeny-rtl" popover>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-calendar"/></svg>Ny transaktion</button>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-box"/></svg>Importera avräkningsnota</button>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-box"/></svg>Importera innehav</button>
+      <button class="kh-menu__item" type="button"><svg aria-hidden="true"><use href="#i-check"/></svg>Bevaka ny fond</button>
     </div>
   </div>
 </section>

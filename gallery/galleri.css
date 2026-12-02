@@ -20,6 +20,9 @@ main { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr
 /* Ramar med ett eget rullande innehåll (sidhuvudet) och helskärmsramar (flikraden med meny). */
 .ram--skarm { padding: 0; block-size: 320px; gap: 0; }
 .ram--hog { block-size: 560px; justify-content: flex-end; }
+/* FAB-menyn: en hel telefonskärm (400 × 866, som Roborazzi-bilden) med flikraden längst ned; menyn täcker den. */
+.ram--fab { block-size: 866px; justify-content: flex-end; position: relative; }
+.fab-text { position: absolute; inset: 16px 16px auto; margin: 0; color: var(--kh-on-background); }
 .rullar { block-size: 100%; overflow-y: auto; scrollbar-width: none; }
 .ark { display: flex; flex-direction: column; gap: 12px; padding: 16px; }
 .fyll { block-size: 640px; }
