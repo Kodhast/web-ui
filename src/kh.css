@@ -173,6 +173,9 @@
 /* ---------- Kort (AppCard) ---------- */
 
 .kh-card {
+  /* Rader, svep och utfällningar i kortet får hörn som följer kortets kurva: kortets radie minus luften, samma
+     centrum (android-ui #145, InsideCard). */
+  --kh-radius-row: max(0px, calc(var(--kh-radius-card) - var(--kh-card-padding)));
   display: flex;
   flex-direction: column;
   gap: var(--kh-card-gap);
@@ -193,6 +196,13 @@
 .kh-card--tone {
   border: none;
   background-color: var(--kh-tone-container, var(--kh-primary-container));
+}
+
+/* Kort under varandra: 16 emellan (D-1, som android-ui:s ramar). */
+.kh-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kh-space-l);
 }
 
 /* ---------- Listrad (ItemRow) ---------- */

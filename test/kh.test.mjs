@@ -127,6 +127,17 @@ test('kort: hörn och kortfärg; tonat kort i tonens färg; klickbart kort krymp
   assert.match(scale, /^matrix\(0\.985,/);
 });
 
+test('kort: rader i kortet får hörn som följer kortets kurva, utanför som förut; kort under varandra har 16 emellan', async () => {
+  await mount(`<div class="kh-cards" id="s"><div class="kh-card" id="k"><button class="kh-row" id="i">Inne</button><div class="kh-foldout" id="f"></div></div>
+    <div class="kh-card" style="--kh-card-padding: var(--kh-space-xs)"><button class="kh-row" id="t">Tätt</button></div></div>
+    <button class="kh-row" id="u">Ute</button>`);
+  assert.equal(await style('#i', 'border-radius'), `${tokens.radius.card - tokens.spacing.m}px`);
+  assert.equal(await style('#f', 'border-radius'), `${tokens.radius.card - tokens.spacing.m}px`);
+  assert.equal(await style('#t', 'border-radius'), `${tokens.radius.card - tokens.spacing.xs}px`);
+  assert.equal(await style('#u', 'border-radius'), `${tokens.radius.row}px`);
+  assert.equal(await style('#s', 'row-gap'), `${tokens.spacing.l}px`);
+});
+
 test('listrad: minsta höjd, radhörn, klar-läget stryker över, tonad bakgrund och färgad kant', async () => {
   await mount(`
     <div class="kh-row" id="a"><div class="kh-row__text"><span class="kh-row__title">Titel</span></div></div>
@@ -920,7 +931,7 @@ test('utfällbar rad: utfälld ligger rubrik och innehåll på radens tonade yta
   // Chevronen vänds på 200 ms.
   await page.waitForTimeout(300);
   assert.equal(await style('#fo', 'background-color'), await themeColor('--kh-row-tint'));
-  assert.equal(await style('#fo', 'border-top-left-radius'), `${tokens.radius.row}px`);
+  assert.equal(await style('#fo', 'border-top-left-radius'), `${tokens.radius.card - tokens.spacing.m}px`, 'i ett kort följer hörnet kortets kurva');
   assert.equal(await style('#fof', 'background-color'), await themeColor('--kh-card'), 'fältet behåller sin färg på ytan');
   assert.match(await style('#fop', 'transform'), /^matrix\(-1, /);
   await page.evaluate(() => document.getElementById('fo').style.setProperty('--kh-foldout-surface', 'var(--kh-surface-variant)'));
