@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 import { chromium } from 'playwright';
-import { assertSinglePrimaryAction } from '../src/prov.js';
+import { assertSinglePrimaryAction, countPrimaryActions, PRIMARY_ACTION } from '../src/prov.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gallery = pathToFileURL(join(root, 'gallery', 'index.html')).href;
@@ -66,6 +66,17 @@ test('en öppen dialog räknas för sig, inte ihop med sidan bakom', async () =>
     "document.getElementById('d').showModal()",
   );
   await assertSinglePrimaryAction(page);
+});
+
+test('en öppen FAB-meny är ett eget fönster: krysset är dess primära handling, FAB:en sidans', async () => {
+  await show(`<kh-toolbar class="kh-toolbar--fab-menu"><div class="kh-toolbar__tabs"></div><button class="kh-toolbar__action" id="fab" popovertarget="fm" aria-label="Lägg till"></button></kh-toolbar>
+    <div class="kh-menu" id="fm" popover><button class="kh-menu__item">Ny rätt</button><button class="kh-menu__item">Föreslå veckan</button></div>`);
+  await page.click('#fab');
+  // Menyn har tonat in (en osynlig knapp räknas inte).
+  await page.evaluate(() => Promise.all(document.getElementById('fm').getAnimations({ subtree: true }).map((a) => a.finished.catch(() => {}))));
+  await assertSinglePrimaryAction(page);
+  const counted = await page.evaluate(`(${countPrimaryActions.toString()})(document, ${JSON.stringify(PRIMARY_ACTION)})`);
+  assert.deepEqual(counted, [{ window: 'sidan', actions: ['Lägg till'] }, { window: 'fm', actions: ['Stäng'] }]);
 });
 
 test('en stängd dialog och en dold knapp räknas inte', async () => {
