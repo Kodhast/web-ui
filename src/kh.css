@@ -1953,7 +1953,8 @@ kh-refresh[data-state='pulling'] > .kh-refresh__indicator { transition: none; }
  * <span class="kh-vote-mark" role="img" data-vote="…" aria-label="…"><svg>…</svg></span>.
  * Utan röst (data-vote="") bara prickarna i primärfärgen; med röst ansiktet på en platta (20 av ikonens 24, hörn
  * voteTile) i röstens behållarfärg. Färgerna sätter appen: --kh-vote-up(-container), --kh-vote-neutral(-container),
- * --kh-vote-down(-container); standard positiv och mitten i primärtonen, negativ i feltonen.
+ * --kh-vote-down(-container); standard positiv i primärtonen, mitten neutral grå (--kh-outline-variant/
+ * --kh-on-surface-variant, så att den inte läses som den positiva) och negativ i feltonen.
  */
 :is(.kh-vote, .kh-vote__choice, .kh-vote-mark) {
   --kh-vote-face: 36px;
@@ -1975,8 +1976,8 @@ kh-refresh[data-state='pulling'] > .kh-refresh__indicator { transition: none; }
   color: var(--kh-vote-up, var(--kh-on-primary-container));
 }
 :is(.kh-vote, .kh-vote__choice, .kh-vote-mark)[data-vote='neutral'] {
-  --kh-vote-tile: var(--kh-vote-neutral-container, var(--kh-primary-container));
-  color: var(--kh-vote-neutral, var(--kh-on-primary-container));
+  --kh-vote-tile: var(--kh-vote-neutral-container, var(--kh-outline-variant));
+  color: var(--kh-vote-neutral, var(--kh-on-surface-variant));
 }
 :is(.kh-vote, .kh-vote__choice, .kh-vote-mark)[data-vote='down'] {
   --kh-vote-tile: var(--kh-vote-down-container, var(--kh-error-container));
