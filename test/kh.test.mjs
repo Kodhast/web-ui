@@ -1729,7 +1729,7 @@ test('röstknappen: utan röst prickarna i primärfärgen utan platta; med röst
   assert.equal(await style('#rost > svg', 'width'), '36px');
   const expected = {
     up: ['--kh-primary-container', '--kh-on-primary-container'],
-    neutral: ['--kh-primary-container', '--kh-on-primary-container'],
+    neutral: ['--kh-outline-variant', '--kh-on-surface-variant'],
     down: ['--kh-error-container', '--kh-on-error-container']
   };
   for (const [vote, [container, content]] of Object.entries(expected)) {
