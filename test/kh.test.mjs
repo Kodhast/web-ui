@@ -448,6 +448,21 @@ test('ark: rundat upptill, i botten, med grepp', async () => {
   await page.evaluate(() => document.getElementById('a').close());
 });
 
+test('ark: längre än skärmen rullar, och raderna krymper aldrig så att texten hamnar över nästa del', async () => {
+  const row = (i) =>
+    `<div class="kh-row" id="r${i}"><span class="kh-row__text"><span class="kh-row__title">Antal arbetsdagar ${i}</span>` +
+    `<span class="kh-row__subtitle">Till och med onsdag 16 december, en lång rad som bryts över flera rader i arket</span></span></div>`;
+  await mount(`<dialog class="kh-sheet" id="a">${Array.from({ length: 12 }, (_, i) => row(i)).join('')}</dialog>`);
+  await page.evaluate(() => document.getElementById('a').showModal());
+  for (let i = 0; i < 12; i++) {
+    const height = await page.evaluate((id) => document.getElementById(id).getBoundingClientRect().height, `r${i}`);
+    const content = await page.evaluate((id) => document.getElementById(id).scrollHeight, `r${i}`);
+    assert.ok(height >= content, `rad ${i}: ${height} ≥ innehållets ${content}`);
+  }
+  assert.ok(await page.evaluate(() => document.getElementById('a').scrollHeight > document.getElementById('a').clientHeight), 'arket rullar');
+  await page.evaluate(() => document.getElementById('a').close());
+});
+
 test('meddelande: omvänd yta, radens hörn, åtgärden i omvänd primärfärg, flyter med djup', async () => {
   await mount('<div class="kh-snackbar" id="a"><span class="kh-snackbar__text">Arkiverad</span><button class="kh-snackbar__action" id="b">Ångra</button></div>', { depth: true });
   assert.equal(await style('#a', 'background-color'), await themeColor('--kh-inverse-surface'));
