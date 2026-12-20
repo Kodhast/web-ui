@@ -581,6 +581,33 @@ test('lång text: menyraden bryts inom menyn, meddelandets långa ord trycker in
   assert.equal(await style('#tl', 'text-overflow'), 'ellipsis');
 });
 
+test('textstorlek: textens tal står i rem och följer rotens teckenstorlek; tidshjulet och måtten runt texten gör det inte (#53)', async () => {
+  const css = readFileSync(join(root, 'src', 'kh.css'), 'utf8');
+  const types = [...css.matchAll(/--kh-type-([\w-]+):\s*\d{3}\s+([^;]+);/g)];
+  assert.ok(types.length >= 10, 'textens tal hittades');
+  for (const [, name, value] of types) {
+    if (name === 'time-wheel') assert.match(value, /^45px\/52px/, 'tidshjulets tal följer hjulets fasta rader');
+    else assert.match(value, /^[\d.]+rem\/[\d.]+rem /, `--kh-type-${name} i rem`);
+  }
+  const small = await browser.newPage({ viewport: { width: 360, height: 640 } });
+  try {
+    const measure = async (text) => {
+      await small.goto(`${gallery}?tema=ljust&text=${text}`);
+      return small.evaluate(() => {
+        const row = document.querySelector('.kh-row__title');
+        const btn = document.querySelector('.kh-btn');
+        return { title: parseFloat(getComputedStyle(row).fontSize), padding: getComputedStyle(btn).paddingInlineStart };
+      });
+    };
+    const normal = await measure(100);
+    const large = await measure(130);
+    assert.ok(Math.abs(large.title - normal.title * 1.3) < 0.5, `titeln växer till 130 % (${normal.title} → ${large.title})`);
+    assert.equal(large.padding, normal.padding, 'luften runt texten står kvar (dp, inte sp)');
+  } finally {
+    await small.close();
+  }
+});
+
 test('meddelande: omvänd yta, radens hörn, åtgärden i omvänd primärfärg, flyter med djup', async () => {
   await mount('<div class="kh-snackbar" id="a"><span class="kh-snackbar__text">Arkiverad</span><button class="kh-snackbar__action" id="b">Ångra</button></div>', { depth: true });
   assert.equal(await style('#a', 'background-color'), await themeColor('--kh-inverse-surface'));

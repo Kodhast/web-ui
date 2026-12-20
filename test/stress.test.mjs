@@ -1,6 +1,8 @@
-// Stressprov (#52): galleriet med lång text och ett långt sammansatt ord i det som är appens text, på en liten
-// telefon. Ingen del får sticka ut ur sin förälder i sidled och inga syskon i en flex- eller gridbehållare får
-// överlappa. Fångar hela klassen av fel där en text som är längre än galleriets trycker ut en knapp eller rad.
+// Stressprov (#52, #53): galleriet med lång text och ett långt sammansatt ord i det som är appens text, på en liten
+// telefon, med textstorleken 100 % och 130 % (telefonens textstorlek, som Chrome skalar rem med). Ingen del får
+// sticka ut ur sin förälder i sidled, inga syskon i en flex- eller gridbehållare får överlappa och ingen text får
+// växa ur sin del på höjden. Fångar hela klassen av fel där en text som är längre eller större än galleriets
+// trycker ut en knapp eller rad. 200 % prövas inte (Mats beslut 2026-12-19: 130 % räcker).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -25,10 +27,10 @@ before(async () => { browser = await chromium.launch({ args: ['--allow-file-acce
 after(async () => { await browser?.close(); });
 
 /** Fynden i galleriet: delar som sticker ut ur föräldern och syskon som överlappar. */
-async function findings(width) {
+async function findings(width, text = 100) {
   const page = await browser.newPage({ viewport: { width, height: 800 } });
   try {
-    await page.goto(`${gallery}?tema=ljust`);
+    await page.goto(`${gallery}?tema=ljust&text=${text}`);
     return await page.evaluate(({ TEXT, LONG }) => {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const nodes = [];
@@ -37,6 +39,16 @@ async function findings(width) {
         const el = n.parentElement;
         if (el?.closest(TEXT) && !el.closest('svg, h2.kh-text-caption') && n.textContent.trim().length > 1) n.textContent = n.textContent.trim() + LONG;
       }
+      const fixed = [];
+      const walk = (rules) => {
+        for (const r of rules) {
+          if (r.cssRules && !r.selectorText) walk(r.cssRules);
+          else if (/^\d+px$/.test(r.style?.getPropertyValue('block-size') || r.style?.getPropertyValue('height') || '')) {
+            for (const sel of r.selectorText.split(',')) { try { document.querySelector(sel); fixed.push(sel.trim()); } catch {} }
+          }
+        }
+      };
+      for (const sheet of document.styleSheets) if (sheet.href?.endsWith('/kh.css')) walk(sheet.cssRules);
       const out = new Set();
       const name = (el) => (typeof el.className === 'string' && el.className.split(/\s+/).filter((c) => c.startsWith('kh')).join('.')) || el.tagName.toLowerCase();
       const visible = (el) => getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && el.getClientRects().length;
@@ -52,6 +64,12 @@ async function findings(width) {
         if (parent && /\bkh-/.test(parent.className) && !/absolute|fixed/.test(cs.position) && getComputedStyle(parent).overflowX === 'visible' && r.width) {
           const pr = parent.getBoundingClientRect();
           if (r.right > pr.right + 1 || r.left < pr.left - 1) out.add(`${section(el)}: ${name(el)} sticker ut ur ${name(parent)}`);
+        }
+        // Text i en del med fast höjd i stilmallen (block-size i px) som växer ur delen: en fast höjd runt text
+        // följer inte textstorleken, en minsta höjd gör det.
+        const ownText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (ownText && fixed.some((f) => el.matches(f)) && el.scrollHeight > el.clientHeight + 1) {
+          out.add(`${section(el)}: texten i ${name(el)} växer ur sin fasta höjd (${el.scrollHeight} > ${el.clientHeight})`);
         }
         if (/flex|grid/.test(cs.display) && /\bkh-/.test(el.className)) {
           const kids = [...el.children].filter((k) => visible(k) && !/absolute|fixed/.test(getComputedStyle(k).position));
@@ -71,8 +89,10 @@ async function findings(width) {
   }
 }
 
-for (const width of [320, 360]) {
-  test(`lång text i ${width} px: inget sticker ut och inget överlappar`, async () => {
-    assert.deepEqual(await findings(width), []);
-  });
+for (const text of [100, 130]) {
+  for (const width of [320, 360]) {
+    test(`lång text i ${width} px vid ${text} %: inget sticker ut, inget överlappar, ingen text växer ur sin del`, async () => {
+      assert.deepEqual(await findings(width, text), []);
+    });
+  }
 }

@@ -13,6 +13,9 @@
   const tema = new URLSearchParams(location.search).get('tema');
   document.documentElement.dataset.theme = tema === 'mork' ? 'dark' : tema === 'ljust' ? 'light'
     : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  // Telefonens textstorlek (#53): ?text=130 skalar rotens teckenstorlek, som Chrome gör med <meta name="text-scale">.
+  const text = new URLSearchParams(location.search).get('text');
+  if (text) document.documentElement.style.fontSize = `${Number(text)}%`;
 </script>
 <link rel="stylesheet" href="galleri.css">
 </head>
