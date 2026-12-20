@@ -205,6 +205,15 @@
   gap: var(--kh-space-l);
 }
 
+/* Delarna i en kolumn krymper aldrig, som Column i android-ui (#52). En del med egen min-block-size (en rad är 56)
+ * förlorar annars flexens skydd min-height: auto och krymper till sitt minimum när kolumnen är lägre än innehållet
+ * (ett långt ark, en dialog, ett kort med maxhöjd), så att texten hamnar över nästa del. Kolumnen rullar i stället.
+ * Provet i test/kh.test.mjs tar varje kolumn i stilmallen; en ny kolumn ska stå här. En app som vänder en av dem
+ * till en rad (flex-direction: row) låter själv barnet krympa på bredden igen. */
+:is(.kh-card, .kh-cards, .kh-foldout, .kh-foldout__content, .kh-notice__text, .kh-field-group, .kh-dialog[open],
+    .kh-sheet[open], .kh-empty, .kh-empty__message, .kh-empty__texts, .kh-empty__actions, .kh-reorder,
+    .kh-menu:popover-open) > * { flex-shrink: 0; }
+
 /* ---------- Listrad (ItemRow) ---------- */
 
 .kh-row {
@@ -956,9 +965,6 @@ textarea.kh-field__input { resize: none; min-block-size: 56px; field-sizing: con
 }
 .kh-sheet:not([open]) { display: none; }
 .kh-sheet[open] { display: flex; flex-direction: column; gap: var(--kh-space-m); }
-/* Ett ark som är längre än skärmen rullar; delarna krymper aldrig (en rad med min-block-size krympte annars
- * till 56 och texten hamnade över nästa del), som Column med verticalScroll i AppBottomSheet. */
-.kh-sheet[open] > * { flex-shrink: 0; }
 .kh-sheet::before {
   content: '';
   position: absolute;
@@ -1022,7 +1028,8 @@ body:has(kh-toolbar.kh-toolbar--fixed) .kh-snackbar-host {
   fill: currentColor;
   color: var(--kh-inverse-primary);
 }
-.kh-snackbar__text { flex: 1; padding-block: 10px; }
+/* Ett långt ord bryts i stället för att trycka ut åtgärden (#52). */
+.kh-snackbar__text { flex: 1; min-inline-size: 0; padding-block: 10px; overflow-wrap: anywhere; }
 .kh-snackbar__action {
   flex: none;
   min-block-size: 40px;
@@ -1624,8 +1631,13 @@ kh-header:not(:defined) > .kh-header__subtitle {
 .kh-menu {
   inset: auto;
   box-sizing: border-box;
+  /* Så bred som den längsta raden, högst 280; längre rader bryts (AppMenuPopup), och menyn rullar när den är
+   * högre än utrymmet vid knappen (#52). */
+  inline-size: max-content;
   min-inline-size: 112px;
   max-inline-size: 280px;
+  max-block-size: 100%;
+  overflow-y: auto;
   margin: 0;
   padding: var(--kh-space-s) 0;
   border: 0;
@@ -1635,7 +1647,8 @@ kh-header:not(:defined) > .kh-header__subtitle {
   box-shadow: var(--kh-elevation-2);
   /* kh.js förankrar menyn vid knappen som öppnar den: under knappen, linjerad med dess högerkant. */
   position-area: bottom span-left;
-  position-try-fallbacks: flip-block, flip-inline;
+  /* I ett hörn behövs båda vändningarna (nedre vänstra hörnet hamnade annars under skärmen). */
+  position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
 }
 .kh-menu:popover-open { display: flex; flex-direction: column; }
 /* Huvudknappens meny: ovanför knappen, linjerad med dess ytterkant. */
@@ -1666,7 +1679,7 @@ kh-header:not(:defined) > .kh-header__subtitle {
   font: var(--kh-type-body);
   text-align: start;
   text-decoration: none;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .kh-menu__item > svg { inline-size: var(--kh-icon-standard); block-size: var(--kh-icon-standard); flex: none; fill: currentColor; }
@@ -1742,6 +1755,7 @@ kh-toolbar.kh-toolbar--fixed > * { pointer-events: auto; }
   display: flex;
   align-items: center;
   box-sizing: border-box;
+  min-inline-size: 0; /* en lång etikett avslutas med ellips i stället för att trycka ut huvudknappen (#52) */
   block-size: 64px;
   padding: 0 var(--kh-space-s);
   border-radius: var(--kh-radius-pill);
@@ -1771,8 +1785,10 @@ kh-toolbar.kh-toolbar--fixed > * { pointer-events: auto; }
 .kh-toolbar__tab > svg { inline-size: var(--kh-icon-row); block-size: var(--kh-icon-row); flex: none; fill: currentColor; }
 /* Namnet syns bara på vald flik och fäller ut fliken (animateContentSize). */
 .kh-toolbar__label {
+  min-inline-size: 0;
   max-inline-size: 0;
   overflow: hidden;
+  text-overflow: ellipsis;
   opacity: 0;
   transition: max-inline-size 300ms cubic-bezier(0.2, 0, 0, 1), margin 300ms cubic-bezier(0.2, 0, 0, 1), opacity 150ms ease;
 }
