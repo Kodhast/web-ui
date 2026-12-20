@@ -463,6 +463,124 @@ test('ark: längre än skärmen rullar, och raderna krymper aldrig så att texte
   await page.evaluate(() => document.getElementById('a').close());
 });
 
+/** En egen liten sida (320×500, en liten telefon) för proven som behöver ett lågt fönster. */
+async function smallPage(width = 320, height = 500) {
+  const small = await browser.newPage({ viewport: { width, height } });
+  await small.goto(`${gallery}?tema=ljust`);
+  return small;
+}
+
+// Kolumnerna i kh.css och de som aldrig får en höjd: radens och menyradens text står i en rad och växer med texten.
+const COLUMN_EXCEPTIONS = { '.kh-row__text': 'text i en rad, får aldrig en egen höjd', '.kh-menu__text': 'text i en menyrad, får aldrig en egen höjd' };
+
+test('kolumner: varje kolumn i stilmallen låter sina delar behålla höjden när den är lägre än innehållet (#52)', async () => {
+  const small = await smallPage();
+  try {
+    const columns = await small.evaluate(() => {
+      const out = new Set();
+      const walk = (rules) => {
+        for (const r of rules) {
+          if (r.cssRules && !r.selectorText) walk(r.cssRules);
+          else if (r.style?.getPropertyValue('flex-direction') === 'column') r.selectorText.split(',').forEach((s) => out.add(s.trim()));
+        }
+      };
+      for (const sheet of document.styleSheets) if (sheet.href?.endsWith('/kh.css')) walk(sheet.cssRules);
+      return [...out];
+    });
+    assert.ok(columns.length > 10, `kolumnerna hittades (${columns.length})`);
+    const row = (i) => `<div class="kh-row"><span class="kh-row__text"><span class="kh-row__title">Rad ${i}</span>` +
+      `<span class="kh-row__subtitle">En lång undertext som bryts över flera rader på en liten skärm</span></span></div>`;
+    for (const selector of columns.filter((s) => !(s in COLUMN_EXCEPTIONS))) {
+      const [, tag, classes, state] = selector.match(/^([a-z-]*)((?:\.[\w-]+)+)(\[open\]|:popover-open)?$/) ?? [];
+      assert.ok(classes, `${selector}: provet kan bygga kolumnen (lägg den annars i undantagen med skäl)`);
+      const kind = state === '[open]' ? 'dialog' : tag || 'div';
+      await small.evaluate(({ kind, classes, state, rows }) => {
+        document.getElementById('kolumn')?.remove();
+        const el = document.createElement(kind);
+        el.id = 'kolumn';
+        el.className = classes.slice(1).replaceAll('.', ' ');
+        el.innerHTML = rows;
+        if (state === ':popover-open') el.popover = 'manual';
+        else if (state !== '[open]') el.style.cssText = 'display: flex; block-size: 200px; overflow: auto';
+        document.body.prepend(el);
+        if (state === '[open]') el.showModal();
+        if (state === ':popover-open') el.showPopover();
+      }, { kind, classes, state, rows: Array.from({ length: 10 }, (_, i) => row(i)).join('') });
+      const shrunk = await small.evaluate(() => {
+        const el = document.getElementById('kolumn');
+        const kids = [...el.children];
+        const now = kids.map((k) => k.getBoundingClientRect().height);
+        kids.forEach((k) => (k.style.flexShrink = '0'));
+        const natural = kids.map((k) => k.getBoundingClientRect().height);
+        return { lower: el.scrollHeight > el.clientHeight, shrunk: now.filter((h, i) => h + 0.5 < natural[i]).length };
+      });
+      assert.ok(shrunk.lower, `${selector}: kolumnen är lägre än innehållet i provet`);
+      assert.equal(shrunk.shrunk, 0, `${selector}: inga delar krymper`);
+    }
+  } finally {
+    await small.close();
+  }
+});
+
+test('meny: en lång meny ryms i fönstret och rullar; från en knapp i vart hörn hamnar den inom fönstret (#52)', async () => {
+  const small = await smallPage(360, 640);
+  try {
+    const open = async (css, n) => {
+      await small.evaluate(({ css, n }) => {
+        document.getElementById('hörn')?.remove();
+        const f = document.createElement('div');
+        f.id = 'hörn';
+        f.innerHTML = `<button id="kb" popovertarget="km" style="position: fixed; ${css}; inline-size: 48px; block-size: 48px">⋮</button>` +
+          `<div class="kh-menu" popover id="km">${Array.from({ length: n }, (_, i) => `<button class="kh-menu__item">Val nummer ${i}</button>`).join('')}</div>`;
+        document.body.append(f);
+      }, { css, n });
+      await small.click('#kb');
+      await small.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.target?.closest?.('.kh-menu')).map((a) => a.finished)));
+      return small.evaluate(() => {
+        const m = document.getElementById('km');
+        const r = m.getBoundingClientRect();
+        const items = [...m.children].map((k) => k.getBoundingClientRect().height);
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, scrolls: m.scrollHeight > m.clientHeight, minItem: Math.min(...items) };
+      });
+    };
+    for (const [corner, css] of Object.entries({ 'uppe till vänster': 'top: 8px; left: 8px', 'uppe till höger': 'top: 8px; right: 8px', 'nere till höger': 'bottom: 8px; right: 8px', 'nere till vänster': 'bottom: 8px; left: 8px' })) {
+      const m = await open(css, 5);
+      assert.ok(m.left >= 0 && m.top >= 0 && m.right <= 360 && m.bottom <= 640, `${corner}: menyn inom fönstret (${JSON.stringify(m)})`);
+      await small.keyboard.press('Escape');
+    }
+    const long = await open('top: 8px; right: 8px', 30);
+    assert.ok(long.bottom <= 640, `den långa menyn ryms i fönstret (${long.bottom})`);
+    assert.ok(long.scrolls, 'och rullar');
+    assert.equal(long.minItem, 48, 'raderna krymper inte');
+  } finally {
+    await small.close();
+  }
+});
+
+test('lång text: menyraden bryts inom menyn, meddelandets långa ord trycker inte ut åtgärden, flikens etikett får ellips (#52)', async () => {
+  const word = 'Sjukförsäkringsersättningsansökan';
+  await mount(`<button id="k" popovertarget="m">⋮</button>
+    <div class="kh-menu" popover id="m"><button class="kh-menu__item" id="mi">Flytta till ${word} och en lång förklaring</button></div>
+    <div class="kh-snackbar" id="s" style="inline-size: 328px"><svg class="kh-snackbar__icon"><use href="#i-clock"/></svg>` +
+      `<span class="kh-snackbar__text">${word}${word}</span><button class="kh-snackbar__action" id="sa">Ladda om</button></div>
+    <kh-toolbar class="kh-toolbar--fab-menu" id="t" style="inline-size: 328px"><nav class="kh-toolbar__tabs">` +
+      `<a class="kh-toolbar__tab" aria-current="page"><svg></svg><span class="kh-toolbar__label" id="tl">${word} ${word}</span></a>` +
+      `<a class="kh-toolbar__tab"><svg></svg><span class="kh-toolbar__label">B</span></a></nav>` +
+      `<button class="kh-toolbar__action" id="ta" aria-label="Lägg till"><svg></svg></button></kh-toolbar>`);
+  await page.click('#k');
+  await menusSettled();
+  const menu = await box('#m');
+  const item = await box('#mi');
+  assert.ok(menu.width <= 280, `menyn högst 280 (${menu.width})`);
+  assert.ok(item.right <= menu.right + 0.5, 'raden står inom menyn');
+  assert.equal(await page.evaluate(() => document.getElementById('mi').scrollWidth <= document.getElementById('mi').clientWidth), true, 'texten bryts, inget rullar i sidled');
+  assert.ok(item.height > 48, 'raden blir högre');
+  await page.keyboard.press('Escape');
+  assert.ok((await box('#sa')).right <= (await box('#s')).right + 0.5, 'åtgärden står inom meddelandet');
+  assert.ok((await box('#ta')).right <= (await box('#t')).right + 0.5, 'huvudknappen står inom flikraden');
+  assert.equal(await style('#tl', 'text-overflow'), 'ellipsis');
+});
+
 test('meddelande: omvänd yta, radens hörn, åtgärden i omvänd primärfärg, flyter med djup', async () => {
   await mount('<div class="kh-snackbar" id="a"><span class="kh-snackbar__text">Arkiverad</span><button class="kh-snackbar__action" id="b">Ångra</button></div>', { depth: true });
   assert.equal(await style('#a', 'background-color'), await themeColor('--kh-inverse-surface'));
