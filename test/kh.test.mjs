@@ -608,6 +608,60 @@ test('textstorlek: textens tal står i rem och följer rotens teckenstorlek; tid
   }
 });
 
+test('tryckytor: varje klickbar del i galleriet träffas i en ruta på 48 × 48 runt mitten, som i android-ui (#54)', async () => {
+  const small = await browser.newPage({ viewport: { width: 440, height: 900 } });
+  try {
+    await small.goto(`${gallery}?tema=ljust`);
+    const misses = await small.evaluate(() => {
+      const out = new Set();
+      const controls = 'button, a[href], [role=switch], [role=checkbox], input[type=checkbox], input[type=radio], summary, [role=button]';
+      for (const el of document.querySelectorAll(`main :is(${controls})`)) {
+        // Undantag: avstängd eller upptagen, en länk i löptext, och en del i en klickbar rad (raden tar trycket).
+        if (el.closest('[popover], dialog') || el.disabled || el.getAttribute('aria-busy') === 'true') continue;
+        if (getComputedStyle(el).pointerEvents === 'none' || (el.matches('a') && el.closest('p'))) continue;
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        for (const [x, y] of [[cx, cy - 23], [cx, cy + 23], [cx - 23, cy], [cx + 23, cy]]) {
+          const hit = document.elementFromPoint(x, y);
+          if (!hit || hit === el || el.contains(hit)) continue;
+          // En granne inom 48 (tät chiprad, segment under varandra) eller raden som delen står i tar trycket.
+          if (hit.closest(controls) && hit.closest(controls) !== el.closest(controls)?.parentElement) continue;
+          if (hit.closest('label, .kh-row--clickable, a.kh-row, button.kh-row, li.kh-row')?.contains(el)) continue;
+          out.add(`${el.className || el.tagName} ${Math.round(r.width)}×${Math.round(r.height)} (${hit.className || hit.tagName})`);
+        }
+      }
+      return [...out];
+    });
+    assert.deepEqual(misses, []);
+  } finally {
+    await small.close();
+  }
+});
+
+test('flikradens plats under innehållet räknar med telefonens nedre safe area, som raden själv (#54)', async () => {
+  const declared = await page.evaluate(() => {
+    for (const sheet of document.styleSheets) {
+      if (!sheet.href?.endsWith('/kh.css')) continue;
+      for (const r of sheet.cssRules) if (r.selectorText === ':root' && r.style.getPropertyValue('--kh-toolbar-clearance')) return r.style.getPropertyValue('--kh-toolbar-clearance');
+    }
+    return null;
+  });
+  assert.match(declared, /96px.*env\(safe-area-inset-bottom/);
+  const probe = await page.evaluate(() => {
+    const i = document.createElement('i');
+    i.style.blockSize = 'var(--kh-toolbar-clearance)';
+    i.style.display = 'block';
+    document.body.append(i);
+    const h = i.getBoundingClientRect().height;
+    i.remove();
+    return h;
+  });
+  assert.equal(probe, 96, 'utan safe area (dator, provet) är platsen 96');
+});
+
 test('meddelande: omvänd yta, radens hörn, åtgärden i omvänd primärfärg, flyter med djup', async () => {
   await mount('<div class="kh-snackbar" id="a"><span class="kh-snackbar__text">Arkiverad</span><button class="kh-snackbar__action" id="b">Ångra</button></div>', { depth: true });
   assert.equal(await style('#a', 'background-color'), await themeColor('--kh-inverse-surface'));

@@ -743,6 +743,20 @@ kh-stepper {
 /* En klickbar pill har minst 48 tryckyta utan att se större ut. */
 :is(button.kh-pill, .kh-pill--clickable) { cursor: pointer; }
 :is(button.kh-pill, .kh-pill--clickable)::before { content: ''; position: absolute; inset: -12px -4px; }
+
+/*
+ * Tryckytan minst 48 utan att delen ser större ut (#54), som Material 3:s minimumInteractiveComponentSize. Där
+ * ::before är ledig är den en osynlig yta runt delen. Där ::before redan ritar något (chipets bock, segmentets och
+ * stegarens ikon) växer tryckläget (::after) i stället, och dess färg stannar på delens yta (background-clip).
+ */
+.kh-snackbar__action::before { content: ''; position: absolute; inset: -4px 0; }
+.kh-switch::after { content: ''; position: absolute; inset: -8px 0; }
+/* Samma vikt som tryckläget ovan (ett element och en klass), så att raderna här vinner. */
+:is(button.kh-chip, .kh-chip, .kh-segmented > :is(*, button), .kh-stepper__button)::after { background-clip: content-box; pointer-events: auto; }
+:is(button.kh-chip, .kh-chip)::after { inset-block: -6px; padding-block: 6px; }
+.kh-segmented > :is(*, button)::after { inset-block: -5px; padding-block: 5px; } /* 40 med kantlinjen 1 */
+.kh-depth .kh-segmented > :is(*, button)::after { inset-block: -7px; padding-block: 7px; }
+.kh-stepper__button::after { inset: -2px; padding: 2px; }
 .kh-pill--square { border-radius: var(--kh-radius-small-tile); }
 
 /* ---------- Meddelanderad (NoticeBanner) ---------- */
@@ -1003,7 +1017,7 @@ textarea.kh-field__input { resize: none; min-block-size: 56px; field-sizing: con
 }
 /* Med fast flikrad står meddelandet ovanför den, som Scaffold med LocalBottomClearance i Android. */
 body:has(kh-toolbar.kh-toolbar--fixed) .kh-snackbar-host {
-  padding-block-end: calc(var(--kh-space-l) + var(--kh-toolbar-clearance) + env(safe-area-inset-bottom, 0px));
+  padding-block-end: calc(var(--kh-space-l) + var(--kh-toolbar-clearance));
 }
 .kh-snackbar {
   display: flex;
@@ -1721,7 +1735,9 @@ kh-account-menu { display: contents; }
  * byter. Huvudknappen är --kh-secondary (ActionColor.Secondary); --tertiary byter. --fixed lägger raden
  * längst ned på skärmen; innehållet behöver då --kh-toolbar-clearance plats under sig.
  */
-:root { --kh-toolbar-clearance: 96px; }
+/* Plats under innehållet när raden är fast: radens höjd och luft, plus telefonens nedre safe area (som raden själv
+ * lyfts med). En plats för talet, så att apparna inte lägger till safe area själva (#54). */
+:root { --kh-toolbar-clearance: calc(96px + env(safe-area-inset-bottom, 0px)); }
 kh-toolbar {
   --kh-toolbar-bg: var(--kh-toolbar);
   --kh-toolbar-fg: var(--kh-on-toolbar);
