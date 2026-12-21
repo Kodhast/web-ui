@@ -370,6 +370,52 @@ test('pill: primärtonad som standard; en ton gäller bara elementet som har den
   assert.equal(await style('#c', 'background-color'), await themeColor('--kh-primary-container'), 'tonen läcker inte in');
 });
 
+test('stegrad: aktivt i primärfärgen, klart i tonen eller sekundärtonat, kommande i ytans variant', async () => {
+  await mount(`<ol class="kh-steps" id="s">
+    <li class="kh-steps__step kh-steps__step--done ton-gron" id="a">1 Stäm av</li>
+    <li class="kh-steps__step kh-steps__step--done" id="b">2 Klart utan ton</li>
+    <li class="kh-steps__step" aria-current="step" id="c">3 Aktivt</li>
+    <li class="kh-steps__step" id="d">4 Kommande</li></ol>`);
+  assert.equal(await style('#c', 'background-color'), await themeColor('--kh-primary'));
+  assert.equal(await style('#c', 'color'), await themeColor('--kh-on-primary'));
+  assert.equal(await style('#a', 'background-color'), await themeColor('--ton-gron-container'));
+  assert.equal(await style('#b', 'background-color'), await themeColor('--kh-secondary-container'));
+  assert.equal(await style('#b', 'color'), await themeColor('--kh-on-secondary-container'));
+  assert.equal(await style('#d', 'background-color'), await themeColor('--kh-surface-variant'));
+  assert.equal(await style('#d', 'color'), await themeColor('--kh-on-surface-variant'));
+  assert.equal(await style('#d', 'border-radius'), '9999px');
+  assert.equal(await style('#c', 'font-weight'), '600');
+});
+
+test('stegrad: fyra steg ryms på 320 i en rad och långa namn kortas med ellips', async () => {
+  const small = await smallPage(320, 500);
+  try {
+    await small.evaluate(() => {
+      const wrap = document.createElement('div');
+      wrap.id = 'prov';
+      wrap.style.padding = '16px';
+      wrap.innerHTML = `<ol class="kh-steps" id="s">
+        <li class="kh-steps__step kh-steps__step--done">1 Stäm av</li>
+        <li class="kh-steps__step" aria-current="step">2 Konsultbolaget</li>
+        <li class="kh-steps__step">3 Kund A</li>
+        <li class="kh-steps__step">4 Klart</li></ol>`;
+      document.body.prepend(wrap);
+      scrollTo(0, 0);
+    });
+    const steps = await small.evaluate(() => [...document.querySelectorAll('#s > li')].map((li) => {
+      const r = li.getBoundingClientRect();
+      return { top: r.top, left: r.left, right: r.right, height: r.height, clipped: li.scrollWidth > li.clientWidth, overflow: getComputedStyle(li).textOverflow };
+    }));
+    assert.equal(new Set(steps.map((s) => s.top)).size, 1, 'alla steg på samma rad');
+    assert.equal(new Set(steps.map((s) => s.height)).size, 1, 'ingen text bryter radens höjd');
+    assert.ok(steps.at(-1).right <= 320 - 16 + 0.5, 'raden håller sig inom sidan');
+    assert.ok(steps.every((s) => s.overflow === 'ellipsis'));
+    assert.ok(steps[1].clipped, 'Konsultbolaget kortas');
+  } finally {
+    await small.close();
+  }
+});
+
 test('meddelanderad: kortets hörn i tonens färg', async () => {
   await mount('<div class="kh-notice ton-bla" id="a"><span class="kh-notice__text"><span class="kh-notice__title">Text</span></span></div>');
   assert.equal(await style('#a', 'border-radius'), `${tokens.radius.card}px`);

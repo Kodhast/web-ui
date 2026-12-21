@@ -759,6 +759,36 @@ kh-stepper {
 .kh-stepper__button::after { inset: -2px; padding: 2px; }
 .kh-pill--square { border-radius: var(--kh-radius-small-tile); }
 
+/* ---------- Stegrad (steg i en guide) ---------- */
+
+/*
+ * Ett piller per steg; stegen delar på bredden efter sin text. Klart steg: tonen om elementet har en (appens gröna), annars sekundärtonad;
+ * aktivt (aria-current="step"): primärfärgen; kommande: ytans variant. Texten kortas med ellips i stället för att
+ * raden bryts (fyra steg ryms på 320). Android-ui har ingen motsvarighet: en godkänd avvikelse från regel 1.
+ */
+.kh-steps { display: flex; gap: var(--kh-space-s); margin: 0; padding: 0; list-style: none; }
+.kh-steps__step {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  box-sizing: border-box;
+  padding: var(--kh-space-xs) var(--kh-space-s);
+  border-radius: var(--kh-radius-pill);
+  background-color: var(--kh-surface-variant);
+  color: var(--kh-on-surface-variant);
+  font: var(--kh-type-pill);
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.kh-steps__step--done {
+  background-color: var(--kh-tone-container, var(--kh-secondary-container));
+  color: var(--kh-tone-content, var(--kh-on-secondary-container));
+}
+.kh-steps__step[aria-current='step'] { background-color: var(--kh-primary); color: var(--kh-on-primary); }
+
 /* ---------- Meddelanderad (NoticeBanner) ---------- */
 
 .kh-notice {
