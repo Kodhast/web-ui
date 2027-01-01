@@ -304,7 +304,8 @@
  * Raden följer fingret (--kh-swipe-offset); bakom syns label i högerkanten på felfärgen, bara medan den dras.
  * Raden får kortets yta, så att bakgrunden bara syns där den dragits undan.
  */
-kh-swipe { display: block; position: relative; overflow: hidden; border-radius: var(--kh-radius-row); touch-action: pan-y; }
+/* Läget och ikonen gäller bara den egna raden, inte en kh-swipe i dess utfällda innehåll. */
+kh-swipe { --kh-swipe-offset: 0px; --kh-swipe-icon: var(--kh-mask-swipe-delete); display: block; position: relative; overflow: hidden; border-radius: var(--kh-radius-row); touch-action: pan-y; }
 .kh-swipe__background {
   position: absolute;
   inset: 0;
@@ -318,7 +319,7 @@ kh-swipe { display: block; position: relative; overflow: hidden; border-radius: 
   color: var(--kh-on-error-container);
   font: var(--kh-type-button);
 }
-kh-swipe[tone='hide'] .kh-swipe__background { background-color: var(--kh-primary-container); color: var(--kh-on-primary-container); }
+kh-swipe[tone='hide'] > .kh-swipe__background { background-color: var(--kh-primary-container); color: var(--kh-on-primary-container); }
 /*
  * Ikonen före texten ritar biblioteket själv, så att ingen app kan glömma den (android-ui #140): papperskorgen när
  * svepet raderar, arkivet med tone="hide" och ett överstruket öga med icon="hide" (Dölj). icon="archive" och
@@ -338,7 +339,7 @@ kh-swipe[icon='delete'] { --kh-swipe-icon: var(--kh-mask-swipe-delete); }
 kh-swipe[icon='archive'] { --kh-swipe-icon: var(--kh-mask-swipe-archive); }
 kh-swipe[icon='hide'] { --kh-swipe-icon: var(--kh-mask-swipe-hide); }
 .kh-swipe__background:has(> svg)::before { content: none; }
-kh-swipe[data-state] .kh-swipe__background { display: flex; }
+kh-swipe[data-state] > .kh-swipe__background { display: flex; }
 kh-swipe > :not(.kh-swipe__background) {
   position: relative;
   border-radius: inherit;
@@ -608,8 +609,8 @@ kh-stepper {
   color: color-mix(in srgb, var(--kh-on-surface) 38%, transparent);
   cursor: default;
 }
-.kh-btn:is(.kh-btn--text, .kh-btn--outlined):disabled:not([aria-busy='true']) { background-color: transparent; }
-.kh-btn--outlined:disabled { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kh-on-surface) 12%, transparent); }
+.kh-btn:is(.kh-btn--text, .kh-btn--outlined, .kh-btn--destructive-text):is(:disabled, [aria-disabled='true']):not([aria-busy='true']) { background-color: transparent; }
+.kh-btn--outlined:is(:disabled, [aria-disabled='true']) { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kh-on-surface) 12%, transparent); }
 /* En knapp som arbetar (aria-busy) är inaktiv men behåller sina färger – upptagen, inte avstängd. */
 .kh-btn[aria-busy='true'] { cursor: progress; pointer-events: none; }
 
@@ -676,7 +677,8 @@ kh-stepper {
   outline: 1px dashed var(--kh-outline);
   outline-offset: -1px;
 }
-.kh-chip--pending > svg { display: block; color: inherit; }
+.kh-chip--pending > svg,
+.kh-chip--pending:is([aria-pressed='true'], [aria-checked='true'], .kh-chip--selected) > svg { display: block; color: inherit; }
 .kh-chip--pending::before { display: none; }
 
 /* ---------- Segmentval (AppSegmentedChoice) ---------- */
@@ -2074,12 +2076,12 @@ kh-refresh[data-state='pulling'] > .kh-refresh__indicator { transition: none; }
 }
 
 /* Förbi svepets gräns (data-armed, kh.js): helröd yta, och papperskorgen (bibliotekets eller appens svg) växer och skakar. */
-kh-swipe:not([tone='hide'])[data-armed] .kh-swipe__background { background-color: var(--kh-error); color: var(--kh-on-error); }
+kh-swipe:not([tone='hide'])[data-armed] > .kh-swipe__background { background-color: var(--kh-error); color: var(--kh-on-error); }
 .kh-swipe__background { transition: background-color 150ms ease, color 150ms ease; }
 .kh-swipe__background::before { transition: scale 200ms var(--kh-motion-spring); }
 .kh-swipe__background > svg { flex: none; inline-size: var(--kh-icon-standard); block-size: var(--kh-icon-standard); transition: scale 200ms var(--kh-motion-spring); }
-kh-swipe:not([tone='hide'])[data-armed] .kh-swipe__background > svg,
-kh-swipe:not([tone='hide'])[data-armed] .kh-swipe__background::before { scale: 1.12; animation: kh-shake 360ms ease-out; }
+kh-swipe:not([tone='hide'])[data-armed] > .kh-swipe__background > svg,
+kh-swipe:not([tone='hide'])[data-armed] > .kh-swipe__background::before { scale: 1.12; animation: kh-shake 360ms ease-out; }
 @keyframes kh-shake {
   25% { rotate: -7deg; }
   55% { rotate: 7deg; }

@@ -70,22 +70,31 @@
     #target = null;
     #frame = 0;
     #metrics = null;
-    #resize = new ResizeObserver(() => this.#measure());
+    // Namnets bredd ändrar bara var versionen står; allt annat mäter om huvudet.
+    #resize = new ResizeObserver((entries) => {
+      if (entries.every((entry) => entry.target.matches('.kh-header__name'))) this.#update();
+      else this.#measure();
+    });
     #onScroll = () => {
       if (!this.#frame) this.#frame = requestAnimationFrame(() => this.#update());
     };
 
+    #onResize = () => {
+      this.#follow();
+      this.#update();
+    };
+
     connectedCallback() {
-      const selector = this.getAttribute('scroller');
-      this.#scroller = (selector && document.querySelector(selector)) || scrollerOf(this);
-      this.#target = scrollTarget(this.#scroller);
-      this.#target.addEventListener('scroll', this.#onScroll, { passive: true });
+      this.#follow();
+      window.addEventListener('resize', this.#onResize);
       this.#resize.observe(this);
       const trailing = this.querySelector(':scope > .kh-header__trailing');
       if (trailing) this.#resize.observe(trailing);
       // Pricken för en ny version (data-update) gör versionen bredare.
       const version = this.querySelector(':scope > .kh-header__version');
       if (version) this.#resize.observe(version);
+      const name = this.querySelector(':scope > .kh-header__name');
+      if (name) this.#resize.observe(name);
       this.#measure();
       document.fonts?.ready.then(() => this.isConnected && this.#measure());
     }
@@ -93,8 +102,32 @@
     disconnectedCallback() {
       this.#target?.removeEventListener('scroll', this.#onScroll);
       this.#resize.disconnect();
+      window.removeEventListener('resize', this.#onResize);
       cancelAnimationFrame(this.#frame);
       this.#frame = 0;
+      this.#target = null;
+    }
+
+    /** Lyssnar på den som rullar just nu: .kh-frame rullar bara från 840, så den kan bytas när fönstret ändras. */
+    #follow() {
+      const selector = this.getAttribute('scroller');
+      this.#scroller = (selector && document.querySelector(selector)) || scrollerOf(this);
+      const target = scrollTarget(this.#scroller);
+      if (target === this.#target) return;
+      this.#target?.removeEventListener('scroll', this.#onScroll);
+      this.#target = target;
+      target.addEventListener('scroll', this.#onScroll, { passive: true });
+    }
+
+    /** --kh-page-max i px, uträknat av webbläsaren så att rem och calc() gäller som i kh.css. */
+    #pageMax() {
+      const probe = document.createElement('span');
+      probe.className = 'kh-header__probe';
+      probe.style.maxInlineSize = 'var(--kh-page-max)';
+      this.append(probe);
+      const size = getComputedStyle(probe).maxInlineSize;
+      probe.remove();
+      return /^[\d.]+px$/.test(size) ? parseFloat(size) : Infinity;
     }
 
     /** Versionen efter namnets text; ryms den inte bredvid ett helt namn lämnas den bort helt. */
@@ -123,6 +156,7 @@
 
     /** Rubrikens två stilar (screen-title i vila, section-title ihopfälld) och huvudets mått. */
     #measure() {
+      this.#follow();
       const probe = (font, tracking) => {
         const element = document.createElement('span');
         element.className = 'kh-header__probe';
@@ -148,7 +182,7 @@
         collapsedIcon: token(this, '--kh-header-collapsed-app-icon', 32),
         start: token(this, '--kh-space-l', 16),
         end: token(this, '--kh-space-xs', 4),
-        pageMax: token(this, '--kh-page-max', Infinity),
+        pageMax: this.#pageMax(),
         gap: token(this, '--kh-space-m', 12),
         versionGap: token(this, '--kh-space-xs', 4),
         versionDy: this.#versionDy(),
@@ -246,7 +280,7 @@
     if (before !== target) {
       host.dispatchEvent(new CustomEvent('kh-select', {
         bubbles: true,
-        detail: { index: items.indexOf(target), value: target.value || target.dataset.value || target.textContent.trim() }
+        detail: { index: items.indexOf(target), value: target.getAttribute('value') ?? target.dataset.value ?? target.textContent.trim() }
       }));
     }
   };
@@ -254,6 +288,15 @@
   /* ---------- Menyn vid en knapp (AppDropdownMenu) ---------- */
 
   let anchors = 0;
+  // Knappen som senast öppnade menyn: flera knappar (en lista) kan dela en meny.
+  const menuOwners = new WeakMap();
+  const ownerOf = (menu) => {
+    const owner = menuOwners.get(menu);
+    if (owner?.isConnected) return owner;
+    // Har appen ritat om knappen gäller den nya – men bara när den är ensam om menyn, aldrig en annan rads knapp.
+    const buttons = document.querySelectorAll(`[popovertarget="${CSS.escape(menu.id)}"]`);
+    return !owner || buttons.length === 1 ? buttons[0] : null;
+  };
 
   /**
    * En knapp med popovertarget mot en .kh-menu öppnar menyn förankrad vid knappen: under den och linjerad
@@ -262,13 +305,14 @@
    * aria-expanded, och ett val i menyn stänger den (utom menuitemcheckbox).
    */
   function anchorMenu(button, menu) {
+    menuOwners.set(menu, button);
     if (!button.style.anchorName) button.style.anchorName = `--kh-anchor-${++anchors}`;
     menu.style.positionAnchor = button.style.anchorName;
     if (menu.dataset.khAnchored === undefined) {
       menu.dataset.khAnchored = '';
       // beforetoggle kommer i samma tur som öppningen (toggle först efteråt), så knappens läge stämmer direkt.
       menu.addEventListener('beforetoggle', (event) => {
-        const owner = document.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`);
+        const owner = ownerOf(menu);
         owner?.setAttribute('aria-expanded', String(event.newState === 'open'));
         if (owner && event.newState === 'open' && menu.classList.contains('kh-menu--fab')) placeFabMenu(owner, menu);
       });
@@ -289,17 +333,6 @@
    * (standard "Stäng").
    */
   function placeFabMenu(button, menu) {
-    // Knappens ruta utan trycket (med djup krymper den nedtryckt, och glider tillbaka medan menyn öppnas).
-    const seen = button.getBoundingClientRect();
-    const w = button.offsetWidth;
-    const h = button.offsetHeight;
-    const left = seen.left + seen.width / 2 - w / 2;
-    const top = seen.top + seen.height / 2 - h / 2;
-    const rect = { left, top, right: left + w, width: w, height: h };
-    const { clientWidth: width, clientHeight: height } = document.documentElement;
-    const rtl = getComputedStyle(button).direction === 'rtl';
-    menu.style.setProperty('--kh-fab-menu-end', px(rtl ? rect.left : width - rect.right));
-    menu.style.setProperty('--kh-fab-menu-bottom', px(height - rect.top));
     let close = menu.querySelector(':scope > .kh-menu__close');
     if (!close) {
       close = document.createElement('button');
@@ -308,7 +341,14 @@
       menu.append(close);
     }
     close.setAttribute('aria-label', menu.dataset.closeLabel || 'Stäng');
-    Object.assign(close.style, { left: px(rect.left), top: px(rect.top), width: px(rect.width), height: px(rect.height) });
+    positionFabMenu(button, menu, close);
+    // Vrids telefonen medan menyn är öppen flyttas knappen, och menyn med den.
+    const onResize = () => {
+      if (button.isConnected && menu.matches(':popover-open')) positionFabMenu(button, menu, close);
+      else window.removeEventListener('resize', onResize);
+    };
+    window.addEventListener('resize', onResize);
+    menu.addEventListener('beforetoggle', () => window.removeEventListener('resize', onResize), { once: true });
     // Huvudknappens färger (ToolbarStyle/ActionColor) följer med också när menyn inte står i <kh-toolbar>.
     const bar = getComputedStyle(button);
     close.style.backgroundColor = bar.backgroundColor;
@@ -320,6 +360,22 @@
     }
     // En ny ikon varje gång, så att plusset vrids från början (@starting-style).
     close.replaceChildren(...(icon ? [icon] : []));
+  }
+
+  /** Valen och krysset på plats vid [button]. */
+  function positionFabMenu(button, menu, close) {
+    // Knappens ruta utan trycket (med djup krymper den nedtryckt, och glider tillbaka medan menyn öppnas).
+    const seen = button.getBoundingClientRect();
+    const w = button.offsetWidth;
+    const h = button.offsetHeight;
+    const left = seen.left + seen.width / 2 - w / 2;
+    const top = seen.top + seen.height / 2 - h / 2;
+    const rect = { left, top, right: left + w, width: w, height: h };
+    const { clientWidth: width, clientHeight: height } = document.documentElement;
+    const rtl = getComputedStyle(button).direction === 'rtl';
+    menu.style.setProperty('--kh-fab-menu-end', px(rtl ? rect.left : width - rect.right));
+    menu.style.setProperty('--kh-fab-menu-bottom', px(height - rect.top));
+    Object.assign(close.style, { left: px(rect.left), top: px(rect.top), width: px(rect.width), height: px(rect.height) });
   }
 
   /** Huvudknappens meny i flikraden: FAB-menyn med kh-toolbar--fab-menu, annars rullgardinen ovanför knappen. */
@@ -620,10 +676,16 @@
 
       // Menyn behåller sitt läge om attributen ändras medan den är öppen.
       const open = this.querySelector(':scope > .kh-menu')?.matches(':popover-open');
+      // Fokus också: på avataren, eller på raden med samma text (annars avataren).
+      const focused = this.contains(document.activeElement) ? document.activeElement : null;
+      const labelOf = (item) => item.querySelector('.kh-menu__text')?.firstChild?.textContent;
+      const row = focused?.matches('.kh-menu__item') ? labelOf(focused) : null;
       this.replaceChildren(avatar, menu);
+      if (focused) avatar.focus({ preventScroll: true });
       if (open) {
         anchorMenu(avatar, menu);
         menu.showPopover();
+        if (row) [...menu.querySelectorAll('.kh-menu__item')].find((item) => labelOf(item) === row)?.focus({ preventScroll: true });
       }
     }
 
@@ -787,13 +849,21 @@
 
     #indicator = null;
     #scroller = null;
+    #startX = 0;
     #startY = null;
     #pulling = false;
     #pulled = false;
     #wait = 0;
 
     #onStart = (event) => {
+      // .kh-frame rullar bara från 840: vem som rullar avgörs vid varje dragning.
+      this.#scroller = scrollerOf(this);
       if (event.touches.length !== 1 || this.#scroller.scrollTop > 0 || (this.hasAttribute('refreshing') && this.#pulled)) return;
+      // En lista, ett ark eller en meny inne i sidan äger sin egen rullning.
+      for (let node = event.target; node && node !== this; node = node.parentElement) {
+        if (node.scrollTop > 0 || node.matches('dialog[open], :popover-open')) return;
+      }
+      this.#startX = event.touches[0].clientX;
       this.#startY = event.touches[0].clientY;
       this.#pulling = false;
     };
@@ -802,8 +872,8 @@
       if (this.#startY === null) return;
       const distance = event.touches[0].clientY - this.#startY;
       if (!this.#pulling) {
-        // Uppåt eller redan rullad: vanlig rullning, ingen dragning.
-        if (distance < 0 || this.#scroller.scrollTop > 0) {
+        // Uppåt, mest i sidled eller redan rullad: vanlig rullning (eller radens svep), ingen dragning.
+        if (distance < 0 || Math.abs(event.touches[0].clientX - this.#startX) > distance || this.#scroller.scrollTop > 0) {
           this.#startY = null;
           return;
         }
@@ -834,6 +904,14 @@
       }
     };
 
+    // Systemet tog över gesten (ett samtal, en systemgest): ingen uppdatering.
+    #onCancel = () => {
+      if (this.#startY === null) return;
+      this.#startY = null;
+      if (this.#pulling) this.#release();
+      this.#pulling = false;
+    };
+
     #fraction = 0;
 
     connectedCallback() {
@@ -862,14 +940,14 @@
       this.addEventListener('touchstart', this.#onStart, { passive: true });
       this.addEventListener('touchmove', this.#onMove, { passive: false });
       this.addEventListener('touchend', this.#onEnd);
-      this.addEventListener('touchcancel', this.#onEnd);
+      this.addEventListener('touchcancel', this.#onCancel);
     }
 
     disconnectedCallback() {
       this.removeEventListener('touchstart', this.#onStart);
       this.removeEventListener('touchmove', this.#onMove);
       this.removeEventListener('touchend', this.#onEnd);
-      this.removeEventListener('touchcancel', this.#onEnd);
+      this.removeEventListener('touchcancel', this.#onCancel);
       clearTimeout(this.#wait);
     }
 
@@ -905,11 +983,13 @@
   /** Ett snabbt drag (px per ms) räcker även kort, men aldrig under SWIPE_FAST_MIN px. */
   const SWIPE_FAST = 0.5;
   const SWIPE_FAST_MIN = 40;
+  /** Så länge (ms) får fingret ha varit stilla före släppet för att draget ska räknas som snabbt. */
+  const SWIPE_REST = 100;
 
   /**
    * <kh-swipe label="Radera"> runt en rad (en kh-foldout eller kh-row på ett kort): svep åt vänster med finger
    * eller penna drar raden undan och visar label på felfärgen bakom. Släpps raden efter en tredjedel av bredden,
-   * eller efter ett snabbt drag, meddelas kh-swipe (bubblar), och raden glider tillbaka – appen frågar i en
+   * eller efter ett snabbt drag, meddelas kh-swipe (bubblar: en yttre kh-swipe får också en inre rads, se event.target), och raden glider tillbaka – appen frågar i en
    * kh-dialog innan något raderas (android-ui:s SwipeToDelete). Med tone="hide" är bakgrunden primärtonen och appen
    * döljer raden direkt, med Ångra (SwipeToHide). Ikonen före texten ritar kh.css själv: papperskorgen, med
    * tone="hide" arkivet och med icon="hide" ett överstruket öga. Orden är Radera (för gott, med frågan), Arkivera
@@ -934,6 +1014,8 @@
       const { clientX, clientY } = event.touches[0];
       if (clientX < SWIPE_EDGE || clientX > innerWidth - SWIPE_EDGE) return;
       if (event.target.closest('input, textarea, select, [contenteditable]')) return;
+      // En raderbar rad i en utfälld rad sveps själv, inte den yttre.
+      if (event.target.closest('kh-swipe') !== this) return;
       this.#start = { x: clientX, y: clientY };
       this.#direction = null;
       this.#lastX = clientX;
@@ -961,21 +1043,30 @@
       this.#move(Math.min(0, dx));
     };
 
-    #onEnd = () => {
+    #onEnd = (event) => this.#release(event, false);
+    // Systemet tog över gesten: raden glider tillbaka utan att något meddelas.
+    #onCancel = (event) => this.#release(event, true);
+
+    #release(event, cancelled) {
       if (!this.#start) return;
       const dragged = this.#direction === 'left';
       this.#start = null;
       this.#direction = null;
       if (!dragged) return;
       const distance = -this.#offset;
-      const swiped = distance >= this.offsetWidth * SWIPE_THRESHOLD || (this.#speed >= SWIPE_FAST && distance >= SWIPE_FAST_MIN);
-      this.dataset.state = 'returning';
+      // Ett finger som stannat innan det släpper är inget snabbt drag.
+      const fast = this.#speed >= SWIPE_FAST && event.timeStamp - this.#lastTime < SWIPE_REST;
+      const swiped = !cancelled && (distance >= this.offsetWidth * SWIPE_THRESHOLD || (fast && distance >= SWIPE_FAST_MIN));
+      // Dragen tillbaka till start finns inget att glida, och ingen transitionend som tar bort läget.
+      if (distance > 0) this.dataset.state = 'returning';
+      else delete this.dataset.state;
       this.#move(0);
       if (swiped) this.dispatchEvent(new CustomEvent('kh-swipe', { bubbles: true }));
-    };
+    }
 
     #onReturned = (event) => {
-      if (event.target.parentElement === this && this.dataset.state === 'returning') delete this.dataset.state;
+      // Bara radens egen glidning (200 ms): bakgrundens färg är klar efter 150.
+      if (event.propertyName === 'transform' && event.target.parentElement === this && this.dataset.state === 'returning') delete this.dataset.state;
     };
 
     connectedCallback() {
@@ -993,7 +1084,7 @@
       this.addEventListener('touchstart', this.#onStart, { passive: true });
       this.addEventListener('touchmove', this.#onMove, { passive: false });
       this.addEventListener('touchend', this.#onEnd);
-      this.addEventListener('touchcancel', this.#onEnd);
+      this.addEventListener('touchcancel', this.#onCancel);
       this.addEventListener('transitionend', this.#onReturned);
     }
 
@@ -1001,7 +1092,7 @@
       this.removeEventListener('touchstart', this.#onStart);
       this.removeEventListener('touchmove', this.#onMove);
       this.removeEventListener('touchend', this.#onEnd);
-      this.removeEventListener('touchcancel', this.#onEnd);
+      this.removeEventListener('touchcancel', this.#onCancel);
       this.removeEventListener('transitionend', this.#onReturned);
     }
 
@@ -1067,8 +1158,13 @@
     const middle = (i) => Math.floor(laps / 2) * count + i;
     const wrap = (i) => ((i % count) + count) % count;
     const position = () => Math.round(element.scrollTop / pitch());
+    // Talet hjulet visade senast: det gäller när hjulet göms (dialogen stängs) mitt i en rullning.
+    let seen = 0;
+    // Dit pilarna är på väg; snabba tryck räknas därifrån, inte från läget mitt i rullningen.
+    let target = null;
     const show = (i) => {
       index = i;
+      seen = i;
       element.setAttribute('aria-valuenow', String(values[i]));
       element.setAttribute('aria-valuetext', pad(values[i]));
     };
@@ -1107,6 +1203,7 @@
       if (!drag) return;
       const { samples } = drag;
       drag = null;
+      target = null;
       if (!dragged) {
         // Ett klick: talet under pekaren kommer till mitten (pekaren är fångad, så klicket når inte talet).
         const y = event.clientY - element.getBoundingClientRect().top + element.scrollTop - (element.clientHeight - pitch()) / 2;
@@ -1124,12 +1221,18 @@
     element.addEventListener('pointerup', release);
     element.addEventListener('pointercancel', release);
 
+    element.addEventListener('scroll', () => {
+      if (pitch()) seen = wrap(target ?? position());
+    });
+    for (const type of ['pointerdown', 'touchstart', 'wheel']) element.addEventListener(type, () => { target = null; }, { passive: true });
     element.addEventListener('scrollend', () => {
-      if (!drag) settle();
+      // Nästa pil avbröt rullningen: hjulet är inte framme än.
+      if (!drag && (target === null || position() === target)) settle();
     });
     function settle() {
       if (!pitch()) return;
       element.classList.remove(DRAGGING);
+      target = null;
       const at = position();
       const next = wrap(at);
       if (at !== middle(next)) scrollToPosition(middle(next), 'instant');
@@ -1142,7 +1245,14 @@
       const step = { ArrowUp: -1, ArrowDown: 1 }[event.key];
       if (!step) return;
       event.preventDefault();
-      scrollToPosition(position() + step, 'smooth');
+      target = (target ?? position()) + step;
+      // Nära änden (en nedhållen pil): samma tal i mittvarvet, utan att det syns.
+      if (target < count || target >= (laps - 1) * count) {
+        const shift = middle(wrap(target)) - target;
+        target += shift;
+        element.scrollTo({ top: element.scrollTop + shift * pitch(), behavior: 'instant' });
+      }
+      scrollToPosition(target, 'smooth');
     });
     // Ett tryck på ett tal ovanför eller under rullar dit (musen sköts av pointerup ovan).
     element.addEventListener('click', (event) => {
@@ -1151,16 +1261,25 @@
       if (item) scrollToPosition([...element.children].indexOf(item), 'smooth');
     });
     // Ett hjul som inte syns (i en stängd dialog) har ingen höjd: talet ställs in när det får en.
-    new ResizeObserver(() => pitch() && scrollToPosition(middle(index), 'instant')).observe(element);
+    new ResizeObserver(() => {
+      // Gömt mitt i en rullning: talet som visades gäller, och meddelas som när hjulet stannar.
+      if (!pitch() && seen !== index) {
+        show(seen);
+        onSettle();
+      }
+      target = null;
+      if (pitch()) scrollToPosition(middle(index), 'instant');
+    }).observe(element);
 
     show(0);
     return {
       element,
-      /** Talet i mitten, också medan hjulet rullar. */
+      /** Talet i mitten, också medan hjulet rullar; efter pilarna talet de är på väg till. */
       get value() {
-        return values[pitch() ? wrap(position()) : index];
+        return values[pitch() ? wrap(target ?? position()) : seen];
       },
       set(i) {
+        target = null;
         show(wrap(i));
         if (pitch()) scrollToPosition(middle(index), 'instant');
       },
@@ -1270,7 +1389,8 @@
     }
 
     set value(value) {
-      this.setAttribute('value', String(clamp(Math.round(Number(value)), this.min, this.max)));
+      // Gränserna gäller vid läsningen: min och max kan sättas efter value.
+      this.setAttribute('value', String(Math.round(Number(value))));
     }
 
     get format() { return this.#format; }
@@ -1322,7 +1442,7 @@
   // Favoritstjärnan: växlar läget och ikonen, studsar när den blir favorit och meddelar kh-favorite.
   document.addEventListener('click', (event) => {
     const button = event.target.closest?.('.kh-favorite');
-    if (!button || button.disabled) return;
+    if (!button || button.disabled || button.getAttribute('aria-disabled') === 'true') return;
     const favorite = button.getAttribute('aria-pressed') !== 'true';
     button.setAttribute('aria-pressed', String(favorite));
     const use = button.querySelector('use');
@@ -1341,10 +1461,8 @@
    * Knappen öppnar menyn (popovertarget); ett val sätter data-vote och ikonen, stänger och meddelar kh-vote
    * (detail.vote, null när man trycker på den valda). Ögonen hoppar en gång när rösten blir en ny.
    */
-  // Knappen som senast öppnade menyn: flera knappar (en lista) kan dela en meny.
-  const voteOwners = new WeakMap();
   const voteFor = (menu) => {
-    const button = menu && (voteOwners.get(menu) ?? document.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`));
+    const button = menu && ownerOf(menu);
     return button?.classList.contains('kh-vote') ? button : null;
   };
   // Bara de tre rösterna: ett annat data-vote räknas som ingen röst och hamnar aldrig i ikonens href.
@@ -1362,9 +1480,6 @@
   }, true);
 
   document.addEventListener('click', (event) => {
-    const opener = event.target.closest?.('.kh-vote[popovertarget]');
-    const target = opener && document.getElementById(opener.getAttribute('popovertarget'));
-    if (target) voteOwners.set(target, opener);
     const choice = event.target.closest?.('.kh-vote__choice');
     const menu = choice?.closest('.kh-menu');
     const button = voteFor(menu);
